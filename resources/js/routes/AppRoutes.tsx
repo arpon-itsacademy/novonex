@@ -180,7 +180,7 @@ export const AppRoutes: React.FC = () => {
                 <Route path="affiliate/members" element={<AdminAffiliateMembersPage />} />
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
                 <Route path="sms" element={<AdminSmsPage />} />
-                <Route path="sms/gateway-condition" element={<AdminSmsGatewayConditionPage />} />
+                <Route path="sms/marketing" element={<AdminSmsMarketingPage />} />
                 <Route path="sms/auto-push" element={<AdminAutoSmsPushPage />} />
                 <Route path="sms-marketing" element={<AdminSmsMarketingPage />} />
                 <Route path="settings" element={<AdminSettingsPage />} />

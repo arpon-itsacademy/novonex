@@ -36,14 +36,23 @@ class SmsMarketingController extends Controller
         $targetType = $request->input('target_type', 'all');
         $courseId = $request->input('course_id');
         $customNumbers = $request->input('custom_numbers');
+        $rawMessage = $request->input('message', '');
 
         $recipients = $this->resolveRecipients($targetType, $courseId, $customNumbers);
 
         $total = count($recipients);
         $sample = array_slice($recipients, 0, 5);
 
-        // Mask phone numbers for privacy in preview
-        $maskedSample = array_map(function ($item) {
+        $course = null;
+        if ($targetType === 'course' && $courseId) {
+            $course = Course::select('id', 'title', 'thumbnail')->find($courseId);
+        }
+
+        $setting = WebsiteSetting::first();
+        $siteName = $setting ? $setting->site_name : 'Novonex Academy';
+
+        // Prepare sample preview with dynamic variable replacement
+        $maskedSample = array_map(function ($item) use ($course, $siteName, $rawMessage) {
             $phone = $item['phone'];
             $len = strlen($phone);
             if ($len > 6) {
@@ -52,21 +61,48 @@ class SmsMarketingController extends Controller
                 $masked = $phone;
             }
 
+            $studentCourse = !empty($item['course_title'])
+                ? $item['course_title']
+                : ($course ? $course->title : 'Physics 1st Paper');
+
+            $renderedMessage = '';
+            if (!empty($rawMessage)) {
+                $renderedMessage = str_replace(
+                    [
+                        '{name}', '{student_name}',
+                        '{phone}', '{number}',
+                        '{email}',
+                        '{course_title}', '{course_name}',
+                        '{site_name}',
+                        '{date}'
+                    ],
+                    [
+                        $item['name'] ?: 'Student', $item['name'] ?: 'Student',
+                        $item['phone'], $item['phone'],
+                        $item['email'] ?: 'student@mail.com',
+                        $studentCourse, $studentCourse,
+                        $siteName,
+                        now()->format('d M, Y')
+                    ],
+                    $rawMessage
+                );
+            }
+
             return [
                 'name' => $item['name'],
                 'phone' => $masked,
+                'raw_phone' => $item['phone'],
+                'email' => $item['email'] ?? '',
+                'course_title' => $studentCourse,
+                'rendered_preview' => $renderedMessage,
             ];
         }, $sample);
-
-        $course = null;
-        if ($targetType === 'course' && $courseId) {
-            $course = Course::select('id', 'title', 'thumbnail')->find($courseId);
-        }
 
         return response()->json([
             'total_recipients' => $total,
             'sample_recipients' => $maskedSample,
             'course' => $course,
+            'site_name' => $siteName,
         ]);
     }
 
@@ -76,7 +112,7 @@ class SmsMarketingController extends Controller
     public function sendMarketingSms(Request $request, GreenWebSmsService $smsService): JsonResponse
     {
         $request->validate([
-            'target_type' => ['required', 'string', 'in:all,students,teachers,course,custom'],
+            'target_type' => ['required', 'string', 'in:all,students,active_students,teachers,course,custom'],
             'course_id' => ['nullable', 'required_if:target_type,course', 'exists:courses,id'],
             'custom_numbers' => ['nullable', 'required_if:target_type,custom', 'string'],
             'message' => ['required', 'string', 'min:2', 'max:1000'],
@@ -93,7 +129,7 @@ class SmsMarketingController extends Controller
 
         if (empty($recipients)) {
             return response()->json([
-                'message' => 'No valid mobile number found for the selected target.',
+                'message' => 'No valid mobile number found for the selected target audience.',
             ], 422);
         }
 
@@ -110,7 +146,9 @@ class SmsMarketingController extends Controller
             if ($targetType === 'course' && $course) {
                 $campaignTitle = $course->title . ' - Student Notice';
             } elseif ($targetType === 'students') {
-                $campaignTitle = 'All Students Bulk Notice';
+                $campaignTitle = 'All Students Broadcast';
+            } elseif ($targetType === 'active_students') {
+                $campaignTitle = 'Enrolled Active Students Notice';
             } elseif ($targetType === 'teachers') {
                 $campaignTitle = 'All Instructors Notice';
             } elseif ($targetType === 'custom') {
@@ -135,10 +173,28 @@ class SmsMarketingController extends Controller
         $failedCount = 0;
 
         foreach ($recipients as $recipient) {
-            // Replace variables
+            $studentCourse = !empty($recipient['course_title'])
+                ? $recipient['course_title']
+                : ($course ? $course->title : '');
+
+            // Replace all dynamic variables
             $personalizedMessage = str_replace(
-                ['{name}', '{site_name}', '{course_title}'],
-                [$recipient['name'] ?: 'Dear Student', $siteName, $course ? $course->title : ''],
+                [
+                    '{name}', '{student_name}',
+                    '{phone}', '{number}',
+                    '{email}',
+                    '{course_title}', '{course_name}',
+                    '{site_name}',
+                    '{date}'
+                ],
+                [
+                    $recipient['name'] ?: 'Student', $recipient['name'] ?: 'Student',
+                    $recipient['phone'], $recipient['phone'],
+                    $recipient['email'] ?: '',
+                    $studentCourse, $studentCourse,
+                    $siteName,
+                    now()->format('d M, Y')
+                ],
                 $rawMessage
             );
 
@@ -181,86 +237,133 @@ class SmsMarketingController extends Controller
     }
 
     /**
-     * Helper to resolve recipients list without duplicates.
+     * Helper to resolve recipients list without duplicates with course & email info.
      *
-     * @return array<int, array{name: string, phone: string}>
+     * @return array<int, array{id?: int|null, name: string, phone: string, email: string, course_title: string}>
      */
     protected function resolveRecipients(string $targetType, ?int $courseId, ?string $customNumbers): array
     {
         $uniqueMap = [];
 
         if ($targetType === 'course' && $courseId) {
+            $course = Course::find($courseId);
+            $courseTitle = $course ? $course->title : '';
+
             $users = User::whereHas('enrollments', function ($q) use ($courseId) {
                 $q->where('course_id', $courseId)->where('status', 'active');
             })
             ->whereNotNull('phone')
-            ->select('id', 'name', 'phone')
+            ->select('id', 'name', 'phone', 'email')
             ->get();
 
             foreach ($users as $user) {
                 $normalized = User::normalizePhone($user->phone);
                 if ($normalized && User::isValidPhoneNumber($normalized)) {
                     $uniqueMap[$normalized] = [
+                        'id' => $user->id,
                         'name' => $user->name,
                         'phone' => $normalized,
+                        'email' => $user->email ?? '',
+                        'course_title' => $courseTitle,
+                    ];
+                }
+            }
+        } elseif ($targetType === 'active_students') {
+            $users = User::whereHas('enrollments', function ($q) {
+                $q->where('status', 'active');
+            })
+            ->with(['enrollments' => function ($q) {
+                $q->where('status', 'active')->latest()->with('course:id,title');
+            }])
+            ->whereNotNull('phone')
+            ->select('id', 'name', 'phone', 'email')
+            ->get();
+
+            foreach ($users as $user) {
+                $normalized = User::normalizePhone($user->phone);
+                if ($normalized && User::isValidPhoneNumber($normalized)) {
+                    $uniqueMap[$normalized] = [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'phone' => $normalized,
+                        'email' => $user->email ?? '',
+                        'course_title' => $user->enrollments->first()?->course?->title ?? '',
                     ];
                 }
             }
         } elseif ($targetType === 'students') {
             $users = User::where('role', 'student')
+                ->with(['enrollments' => function ($q) {
+                    $q->where('status', 'active')->latest()->with('course:id,title');
+                }])
                 ->whereNotNull('phone')
-                ->select('id', 'name', 'phone')
+                ->select('id', 'name', 'phone', 'email')
                 ->get();
 
             foreach ($users as $user) {
                 $normalized = User::normalizePhone($user->phone);
                 if ($normalized && User::isValidPhoneNumber($normalized)) {
                     $uniqueMap[$normalized] = [
+                        'id' => $user->id,
                         'name' => $user->name,
                         'phone' => $normalized,
+                        'email' => $user->email ?? '',
+                        'course_title' => $user->enrollments->first()?->course?->title ?? '',
                     ];
                 }
             }
         } elseif ($targetType === 'teachers') {
             $users = User::where('role', 'teacher')
                 ->whereNotNull('phone')
-                ->select('id', 'name', 'phone')
+                ->select('id', 'name', 'phone', 'email')
                 ->get();
 
             foreach ($users as $user) {
                 $normalized = User::normalizePhone($user->phone);
                 if ($normalized && User::isValidPhoneNumber($normalized)) {
                     $uniqueMap[$normalized] = [
+                        'id' => $user->id,
                         'name' => $user->name,
                         'phone' => $normalized,
+                        'email' => $user->email ?? '',
+                        'course_title' => 'Instructor',
                     ];
                 }
             }
         } elseif ($targetType === 'all') {
-            $users = User::whereNotNull('phone')
-                ->select('id', 'name', 'phone')
-                ->get();
+            $users = User::with(['enrollments' => function ($q) {
+                $q->where('status', 'active')->latest()->with('course:id,title');
+            }])
+            ->whereNotNull('phone')
+            ->select('id', 'name', 'phone', 'email')
+            ->get();
 
             foreach ($users as $user) {
                 $normalized = User::normalizePhone($user->phone);
                 if ($normalized && User::isValidPhoneNumber($normalized)) {
                     $uniqueMap[$normalized] = [
+                        'id' => $user->id,
                         'name' => $user->name,
                         'phone' => $normalized,
+                        'email' => $user->email ?? '',
+                        'course_title' => $user->enrollments->first()?->course?->title ?? '',
                     ];
                 }
             }
         } elseif ($targetType === 'custom' && $customNumbers) {
-            // Split by comma, whitespace, or newline
             $rawList = preg_split('/[\r\n,]+/', $customNumbers, -1, PREG_SPLIT_NO_EMPTY);
             foreach ($rawList as $raw) {
                 $trimmed = trim($raw);
                 if (! empty($trimmed)) {
                     $normalized = User::normalizePhone($trimmed);
                     if ($normalized && User::isValidPhoneNumber($normalized)) {
+                        $existingUser = User::where('phone', $normalized)->orWhere('phone', $trimmed)->first();
                         $uniqueMap[$normalized] = [
-                            'name' => 'Customer',
+                            'id' => $existingUser ? $existingUser->id : null,
+                            'name' => $existingUser ? $existingUser->name : 'Customer',
                             'phone' => $normalized,
+                            'email' => $existingUser ? ($existingUser->email ?? '') : '',
+                            'course_title' => '',
                         ];
                     }
                 }
