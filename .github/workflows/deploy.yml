@@ -1,0 +1,16 @@
+name: Hostinger One-Push Auto Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Hostinger Git Auto-Deploy Webhook
+        run: |
+          echo "Triggering Hostinger Webhook for novonexdelta.com..."
+          curl -X POST https://webhooks.hostinger.com/deploy/4e1cc8f1e0cb84dbfaa6ba5960dd28c6
+          echo "Webhook triggered successfully."
