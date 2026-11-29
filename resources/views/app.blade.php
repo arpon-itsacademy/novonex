@@ -24,26 +24,25 @@
     @endif
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
     <script>
         window.__INITIAL_SETTINGS__ = {!! json_encode($siteSettings) !!};
         (function() {
             try {
                 var theme = localStorage.getItem('novonex_theme');
-                if (theme === 'light') {
-                    document.documentElement.classList.remove('dark');
-                } else {
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (theme === 'dark' || (!theme && prefersDark)) {
                     document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
                 }
-            } catch (_) {
-                document.documentElement.classList.add('dark');
-            }
+            } catch (_) {}
         })();
     </script>
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/main.tsx'])
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-[#07080c] dark:text-slate-100 font-sans antialiased selection:bg-rose-600 selection:text-white transition-colors duration-200">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-[#CC1200] selection:text-white">
     <div id="root"></div>
 </body>
 </html>

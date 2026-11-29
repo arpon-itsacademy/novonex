@@ -39,52 +39,65 @@ import { HeaderMenuItem } from '../../types';
 const DEFAULT_NAV_ITEMS: HeaderMenuItem[] = [
     {
         id: '1',
-        label: 'Home',
-        label_en: 'Home',
-        url: '/',
+        label: 'AI ML',
+        label_en: 'AI ML',
+        url: '/courses',
         is_external: false,
+        highlight: true,
     },
     {
         id: '2',
-        label: 'Courses',
-        label_en: 'Courses',
+        label: 'Course Details',
+        label_en: 'Course Details',
         url: '/courses',
         is_external: false,
+        highlight: false,
+        children: [
+            { id: '2-1', label: 'All Courses', label_en: 'All Courses', url: '/courses' },
+            { id: '2-2', label: 'Academic Courses', label_en: 'Academic Courses', url: '/courses?type=academic' },
+            { id: '2-3', label: 'Admission & Varsity', label_en: 'Admission & Varsity', url: '/courses?type=admission' },
+            { id: '2-4', label: 'Recorded Batches', label_en: 'Recorded Batches', url: '/courses' },
+        ],
+    },
+    {
+        id: 'earn-points',
+        label: 'Earn Points',
+        label_en: 'Earn Points',
+        url: '/earn-points',
+        is_external: false,
+        highlight: true,
     },
     {
         id: '3',
-        label: 'Exam',
-        label_en: 'Exam',
-        url: '/student/exams',
+        label: 'Success Story',
+        label_en: 'Success Story',
+        url: '/courses',
         is_external: false,
+        highlight: false,
     },
     {
         id: '4',
-        label: 'Store',
-        label_en: 'Store',
-        url: '/courses',
+        label: 'Bootcamps / Events',
+        label_en: 'Bootcamps / Events',
+        url: '/courses?type=live',
         is_external: false,
+        highlight: false,
     },
     {
         id: '5',
-        label: 'About',
-        label_en: 'About',
-        url: '/p/about',
+        label: 'More',
+        label_en: 'More',
+        url: '/courses',
         is_external: false,
+        highlight: false,
+        children: [
+            { id: '5-1', label: 'Live Exams & Quizzes', label_en: 'Live Exams & Quizzes', url: '/student/exams' },
+            { id: '5-2', label: 'Free Trial Classes', label_en: 'Free Trial Classes', url: '/courses?type=free' },
+            { id: '5-3', label: 'Class Routine', label_en: 'Class Routine', url: '/student/routine' },
+            { id: '5-4', label: 'Contact Us', label_en: 'Contact Us', url: '/p/contact' },
+        ],
     },
 ];
-
-const getItemIcon = (item: HeaderMenuItem) => {
-    const label = (item.label || item.label_en || '').toLowerCase();
-    const url = (item.url || '').toLowerCase();
-    if (url === '/' || label === 'home') return <Home className="w-4 h-4" />;
-    if (label.includes('course') || url.includes('course')) return <GraduationCap className="w-4 h-4" />;
-    if (label.includes('exam') || url.includes('exam')) return <ClipboardList className="w-4 h-4" />;
-    if (label.includes('store') || label.includes('shop') || label.includes('cart')) return <ShoppingCart className="w-4 h-4" />;
-    if (label.includes('about') || label.includes('team') || label.includes('contact')) return <Users className="w-4 h-4" />;
-    if (label.includes('point') || label.includes('earn')) return <Gem className="w-4 h-4 text-amber-400" />;
-    return <BookOpen className="w-4 h-4" />;
-};
 
 export const Navbar: React.FC = () => {
     const { user, logout, refreshUser } = useAuth();
@@ -329,8 +342,8 @@ export const Navbar: React.FC = () => {
                 </div>
             )}
 
-            <header className="w-full pt-3 sm:pt-4 pb-2 px-3 sm:px-6">
-                <div className="max-w-6xl mx-auto rounded-full bg-white/90 dark:bg-[#0d0e12]/85 backdrop-blur-xl border border-slate-200/90 dark:border-white/10 shadow-[0_10px_35px_rgba(0,0,0,0.06)] dark:shadow-[0_10px_35px_rgba(0,0,0,0.6)] px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-4 transition-colors">
+            <header className="w-full bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 transition-colors">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
                     {/* Brand Logo (Left) */}
                     <div className="flex items-center shrink-0">
                         <Link to="/" className="flex items-center gap-2.5 group">
@@ -339,174 +352,178 @@ export const Navbar: React.FC = () => {
                                     src={logoUrl}
                                     alt={settings?.site_name || 'NovoNex'}
                                     onError={() => setLogoError(true)}
-                                    style={{ height: `${logoHeight || 36}px` }}
-                                    className="w-auto max-w-[130px] sm:max-w-[170px] object-contain group-hover:opacity-95 transition-opacity"
+                                    style={{ height: `${logoHeight || 38}px` }}
+                                    className="w-auto max-w-[150px] sm:max-w-[200px] object-contain group-hover:opacity-95 transition-opacity"
                                 />
                             ) : loading ? (
-                                <div style={{ height: `${logoHeight || 36}px`, width: '100px' }} className="shrink-0" />
+                                <div style={{ height: `${logoHeight || 38}px`, width: '120px' }} className="shrink-0" />
                             ) : (
-                                <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-rose-700 text-white flex items-center justify-center font-black shadow-md group-hover:scale-105 transition-transform text-sm tracking-tighter">
-                                        R
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#25a2ee] text-white flex items-center justify-center font-black shadow-sm group-hover:scale-105 transition-transform">
+                                        <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
                                     </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="text-sm sm:text-base font-black tracking-tight text-slate-900 dark:text-white uppercase font-sans">
-                                            {brandTitle || 'RAKIB\'S'}
+                                    <div className="flex items-baseline gap-1">
+                                        <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase font-sans">
+                                            {brandTitle || 'NovoNex'}
                                         </span>
-                                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-sm bg-sky-500/10 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400 border border-sky-500/30 uppercase tracking-wider">
-                                            {brandSubtitle || 'ACS'}
-                                        </span>
+                                        {brandSubtitle && (
+                                            <span className="text-xs font-bold text-[#CC1200] uppercase">
+                                                {brandSubtitle}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             )}
                         </Link>
                     </div>
 
-                    {/* Center Desktop Navigation Links with Icons */}
-                    <nav className="hidden lg:flex items-center gap-4 xl:gap-7">
-                        {menuItems.map((item) => {
-                            const hasChildren = Boolean(item.children && item.children.length > 0);
-                            const isCurrentActive = item.url === '/' ? location.pathname === '/' : location.pathname.startsWith(item.url);
-                            const isOpen = openDropdownId === item.id;
-                            const itemLabel = getLocalizedText(item.label, item.label_en, language) || item.label;
-                            const icon = getItemIcon(item);
+                    {/* Right Side Navigation + Actions Group (Phitron Layout) */}
+                    <div className="flex items-center gap-4 lg:gap-6">
+                        {/* Desktop Navigation Links */}
+                        <nav className="hidden lg:flex items-center gap-5 xl:gap-6">
+                            {menuItems.map((item) => {
+                                const hasChildren = Boolean(item.children && item.children.length > 0);
+                                const isCurrentActive = location.pathname === item.url && !hasChildren;
+                                const isOpen = openDropdownId === item.id;
+                                const itemLabel = getLocalizedText(item.label, item.label_en, language) || item.label;
 
-                            if (hasChildren) {
-                                return (
-                                    <div
-                                        key={item.id}
-                                        className="relative"
-                                        onMouseEnter={() => setOpenDropdownId(item.id)}
-                                        onMouseLeave={() => setOpenDropdownId(null)}
-                                    >
+                                // Phitron-style outline pill for highlighted / special item (like [ AI ML ])
+                                if (item.highlight) {
+                                    return (
                                         <Link
+                                            key={item.id}
                                             to={item.url}
-                                            className={`relative flex items-center gap-1.5 text-xs sm:text-sm font-semibold transition-colors py-1.5 px-1 ${
-                                                isOpen || isCurrentActive
-                                                    ? 'text-slate-950 dark:text-white font-bold'
-                                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                                            }`}
+                                            className="px-3.5 py-1 rounded-full border border-[#25a2ee] text-[#25a2ee] hover:bg-[#25a2ee]/10 font-bold text-xs sm:text-sm transition-colors whitespace-nowrap"
                                         >
-                                            {icon}
-                                            <span>{itemLabel}</span>
-                                            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-slate-900 dark:text-white' : ''}`} />
-                                            {isCurrentActive && (
-                                                <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-7 h-[2px] bg-slate-950 dark:bg-white rounded-full shadow-[0_0_8px_rgba(0,0,0,0.2)] dark:shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-                                            )}
+                                            {itemLabel}
                                         </Link>
+                                    );
+                                }
 
-                                        {/* Dropdown Menu */}
-                                        {isOpen && (
-                                            <div className="absolute left-0 mt-2 min-w-[220px] w-max max-w-xs bg-white/95 dark:bg-[#0d0e14]/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-slate-900 dark:text-white">
-                                                {item.children!.map((sub) => {
-                                                    const subLabel = getLocalizedText(sub.label, sub.label_en, language) || sub.label;
-                                                    return sub.is_external || sub.url.startsWith('http') ? (
-                                                        <a
-                                                            key={sub.id}
-                                                            href={sub.url}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="flex items-center justify-between gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-950 dark:hover:text-white transition-colors"
-                                                        >
-                                                            <span>{subLabel}</span>
-                                                            <ExternalLink className="w-3 h-3 text-slate-400" />
-                                                        </a>
-                                                    ) : (
-                                                        <Link
-                                                            key={sub.id}
-                                                            to={sub.url}
-                                                            className="block px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-950 dark:hover:text-white transition-colors"
-                                                        >
-                                                            {subLabel}
-                                                        </Link>
-                                                    );
-                                                })}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            }
+                                if (hasChildren) {
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            className="relative"
+                                            onMouseEnter={() => setOpenDropdownId(item.id)}
+                                            onMouseLeave={() => setOpenDropdownId(null)}
+                                        >
+                                            <Link
+                                                to={item.url}
+                                                className={`flex items-center gap-1 text-xs sm:text-sm font-semibold transition-colors py-1 ${isOpen || (location.pathname.startsWith(item.url) && item.url !== '/')
+                                                    ? 'text-[#25a2ee]'
+                                                    : 'text-slate-800 dark:text-slate-200 hover:text-[#25a2ee]'
+                                                    }`}
+                                            >
+                                                <span>{itemLabel}</span>
+                                                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#25a2ee]' : ''}`} />
+                                            </Link>
 
-                            if (item.is_external || item.url.startsWith('http')) {
+                                            {/* Dropdown Menu */}
+                                            {isOpen && (
+                                                <div className="absolute left-0 mt-2 min-w-[220px] w-max max-w-xs bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-100 dark:border-slate-800 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                                                    {item.children!.map((sub) => {
+                                                        const subLabel = getLocalizedText(sub.label, sub.label_en, language) || sub.label;
+                                                        return sub.is_external || sub.url.startsWith('http') ? (
+                                                            <a
+                                                                key={sub.id}
+                                                                href={sub.url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="flex items-center justify-between gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#25a2ee] transition-colors"
+                                                            >
+                                                                <span>{subLabel}</span>
+                                                                <ExternalLink className="w-3 h-3 text-slate-400" />
+                                                            </a>
+                                                        ) : (
+                                                            <Link
+                                                                key={sub.id}
+                                                                to={sub.url}
+                                                                className="block px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#25a2ee] transition-colors"
+                                                            >
+                                                                {subLabel}
+                                                            </Link>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                }
+
+                                if (item.is_external || item.url.startsWith('http')) {
+                                    return (
+                                        <a
+                                            key={item.id}
+                                            href={item.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 hover:text-[#25a2ee] transition-colors flex items-center gap-1"
+                                        >
+                                            <span>{itemLabel}</span>
+                                            <ExternalLink className="w-3 h-3 text-slate-400" />
+                                        </a>
+                                    );
+                                }
+
                                 return (
-                                    <a
+                                    <Link
                                         key={item.id}
-                                        href={item.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="relative flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors py-1.5 px-1"
+                                        to={item.url}
+                                        className={`text-xs sm:text-sm font-semibold transition-colors ${isCurrentActive
+                                            ? 'text-[#25a2ee] font-bold'
+                                            : 'text-slate-800 dark:text-slate-200 hover:text-[#25a2ee]'
+                                            }`}
                                     >
-                                        {icon}
-                                        <span>{itemLabel}</span>
-                                        <ExternalLink className="w-3 h-3 text-slate-400" />
-                                    </a>
+                                        {itemLabel}
+                                    </Link>
                                 );
-                            }
+                            })}
+                        </nav>
 
-                            return (
-                                <Link
-                                    key={item.id}
-                                    to={item.url}
-                                    className={`relative flex items-center gap-1.5 text-xs sm:text-sm font-semibold transition-colors py-1.5 px-1 ${
-                                        isCurrentActive
-                                            ? 'text-slate-950 dark:text-white font-bold'
-                                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                                    }`}
-                                >
-                                    {icon}
-                                    <span>{itemLabel}</span>
-                                    {isCurrentActive && (
-                                        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-7 h-[2px] bg-slate-950 dark:bg-white rounded-full shadow-[0_0_8px_rgba(0,0,0,0.2)] dark:shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-                                    )}
-                                </Link>
-                            );
-                        })}
-                    </nav>
-
-                    {/* Right Side Actions Group */}
-                    <div className="flex items-center gap-2 sm:gap-3">
                         {/* Search Icon */}
                         <button
                             type="button"
                             onClick={() => setSearchModalOpen(true)}
-                            className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer"
+                            className="p-2 text-slate-600 dark:text-slate-300 hover:text-[#25a2ee] dark:hover:text-[#25a2ee] hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                             title="Search Courses"
                         >
-                            <Search className="w-4 h-4" />
+                            <Search className="w-4 h-4 sm:w-5 sm:h-5" />
                         </button>
 
                         {/* Cart Icon */}
                         <button
                             type="button"
                             onClick={toggleCart}
-                            className="relative w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer"
+                            className="relative p-2 text-slate-600 dark:text-slate-300 hover:text-[#25a2ee] dark:hover:text-[#25a2ee] hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                             title="Shopping Cart"
                             aria-label="Shopping Cart"
                         >
-                            <ShoppingCart className="w-4 h-4" />
+                            <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
                             {cartCount > 0 && (
-                                <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[10px] font-black min-w-[17px] h-[17px] px-1 rounded-full flex items-center justify-center shadow-md animate-in zoom-in duration-150">
+                                <span className="absolute -top-1 -right-1 bg-[#25a2ee] text-white text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow-xs animate-in zoom-in duration-150">
                                     {cartCount > 9 ? '9+' : cartCount}
                                 </span>
                             )}
                         </button>
 
-                        {/* Theme Switcher Button */}
+                        {/* Theme switcher */}
                         {headerSettings?.show_theme_toggle !== false && (
                             <div className="hidden sm:block">
                                 <ThemeSwitcher variant="compact" />
                             </div>
                         )}
 
-                        {/* User Authenticated Profile or White Pill "Login" Button */}
+                        {/* Auth Buttons (Phitron Signature Style) */}
                         {user ? (
                             <div className="flex items-center gap-2">
+                                {/* User Points Badge (Only when active) */}
                                 {isPointsActive && (
                                     <Link
                                         to="/earn-points"
                                         id="navbar-points-badge"
-                                        className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold text-xs transition-all shadow-xs group"
-                                        title="My Reward Points"
+                                        className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold text-xs transition-all shadow-2xs group"
+                                        title="My Reward Points & Earn Points"
                                     >
                                         <Gem className="w-3.5 h-3.5 text-amber-500 group-hover:scale-110 transition-transform" />
                                         <span>{user.points ?? 0}</span>
@@ -518,33 +535,33 @@ export const Navbar: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => setNotifDropdownOpen(!notifDropdownOpen)}
-                                        className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white flex items-center justify-center transition-all cursor-pointer relative"
+                                        className="p-2 text-slate-700 dark:text-slate-200 hover:text-[#25a2ee] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer relative"
                                         title="Notifications"
                                     >
-                                        <Bell className="w-4 h-4" />
+                                        <Bell className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                                         {unreadCount > 0 && (
-                                            <span className="absolute top-1 right-1 w-2 h-2 bg-rose-600 rounded-full ring-2 ring-white dark:ring-[#0d0e12] animate-pulse" />
+                                            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#CC1200] rounded-full ring-2 ring-white animate-pulse" />
                                         )}
                                     </button>
 
                                     {notifDropdownOpen && (
                                         <div
-                                            className="absolute right-0 mt-2 w-72 sm:w-80 bg-white/95 dark:bg-[#0d0e14]/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-slate-900 dark:text-white"
+                                            className="absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
                                             onMouseLeave={() => setNotifDropdownOpen(false)}
                                         >
-                                            <div className="px-4 py-2 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
-                                                <span className="text-xs font-bold text-slate-900 dark:text-white">Notifications</span>
+                                            <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                                                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Notifications</span>
                                                 {unreadCount > 0 && (
                                                     <button
                                                         onClick={markAllRead}
-                                                        className="text-[10px] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
+                                                        className="text-[10px] font-bold text-[#25a2ee] hover:underline flex items-center gap-1 cursor-pointer"
                                                     >
                                                         <CheckCheck className="w-3 h-3" />
                                                         <span>Mark all as read</span>
                                                     </button>
                                                 )}
                                             </div>
-                                            <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                                            <div className="max-h-60 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800">
                                                 {notifications.length === 0 ? (
                                                     <div className="p-4 text-center text-xs text-slate-400">
                                                         No new notifications
@@ -554,16 +571,15 @@ export const Navbar: React.FC = () => {
                                                         <div
                                                             key={n.id}
                                                             onClick={() => handleNotificationClick(n)}
-                                                            className={`p-3 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer ${
-                                                                !n.read_at ? 'bg-sky-50 dark:bg-sky-500/10' : ''
-                                                            }`}
+                                                            className={`p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${!n.read_at ? 'bg-sky-50/50 dark:bg-sky-950/40' : ''
+                                                                }`}
                                                         >
                                                             <div className="flex items-center justify-between gap-1">
-                                                                <p className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">
+                                                                <p className="text-xs font-bold text-slate-800 dark:text-slate-100 line-clamp-1">
                                                                     {n.data?.title || n.title || 'Notice'}
                                                                 </p>
                                                                 {!n.read_at && (
-                                                                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#25a2ee] shrink-0" />
                                                                 )}
                                                             </div>
                                                             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
@@ -580,12 +596,12 @@ export const Navbar: React.FC = () => {
                                 {/* User Dashboard Pill */}
                                 <Link
                                     to={getDashboardPath()}
-                                    className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-white transition-all group"
+                                    className="flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#25a2ee] text-slate-800 dark:text-white transition-all group"
                                 >
-                                    <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                                    <div className="w-7 h-7 rounded-lg bg-[#25a2ee] text-white font-bold text-xs flex items-center justify-center">
                                         {user.name.charAt(0).toUpperCase()}
                                     </div>
-                                    <span className="font-bold text-xs hidden sm:inline max-w-[90px] truncate">
+                                    <span className="font-bold text-xs sm:text-sm hidden sm:inline max-w-[100px] truncate">
                                         {user.name.split(' ')[0]}
                                     </span>
                                 </Link>
@@ -593,20 +609,30 @@ export const Navbar: React.FC = () => {
                                 <button
                                     type="button"
                                     onClick={logout}
-                                    className="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-white/5 rounded-full transition-colors cursor-pointer"
+                                    className="p-2 text-slate-400 hover:text-[#CC1200] hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors cursor-pointer"
                                     title="Logout"
                                 >
                                     <LogOut className="w-4 h-4" />
                                 </button>
                             </div>
                         ) : (
-                            /* Login Pill Button (Adapts to Light & Dark) */
-                            <Link
-                                to="/login"
-                                className="px-5 sm:px-6 py-2 rounded-full bg-slate-950 hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 font-black text-xs sm:text-sm shadow-md transition-all cursor-pointer whitespace-nowrap"
-                            >
-                                Login
-                            </Link>
+                            <div className="flex items-center gap-2 sm:gap-2.5">
+                                {/* Login Outline Pill Button */}
+                                <Link
+                                    to="/login"
+                                    className="px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-[#25a2ee] hover:text-[#25a2ee] dark:hover:border-[#25a2ee] dark:hover:text-[#25a2ee] transition-all cursor-pointer"
+                                >
+                                    Login
+                                </Link>
+
+                                {/* Registration Solid Pill Button in #CC1200 */}
+                                <Link
+                                    to="/register"
+                                    className="px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold text-white bg-[#CC1200] hover:bg-[#a80e00] shadow-sm shadow-[#CC1200]/25 transition-all cursor-pointer whitespace-nowrap"
+                                >
+                                    Registration
+                                </Link>
+                            </div>
                         )}
 
                         {/* Mobile Hamburger Button */}
@@ -618,16 +644,16 @@ export const Navbar: React.FC = () => {
                                     setOpenMobileSubmenuIds({});
                                 }
                             }}
-                            className="lg:hidden p-2 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-full hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                            className="lg:hidden p-2 text-slate-700 dark:text-slate-200 hover:text-[#25a2ee] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                         >
                             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                         </button>
                     </div>
                 </div>
 
-                {/* Mobile Drawer */}
+                {/* Mobile Drawer (Phitron Clean Full-Width Style) */}
                 {mobileMenuOpen && (
-                    <div className="lg:hidden max-w-6xl mx-auto mt-2 rounded-3xl bg-white/95 dark:bg-[#0d0e14]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/10 shadow-2xl p-5 space-y-3 animate-in slide-in-from-top-2 duration-200 text-slate-900 dark:text-white">
+                    <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-4 space-y-3 animate-in slide-in-from-top-2 duration-200">
                         {/* Mobile Drawer Search Bar */}
                         <form
                             onSubmit={(e) => {
@@ -644,28 +670,20 @@ export const Navbar: React.FC = () => {
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search courses..."
-                                className="w-full pl-10 pr-20 py-2.5 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-sky-500 outline-hidden"
+                                className="w-full pl-10 pr-20 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-[#25a2ee]"
                             />
                             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                             <button
                                 type="submit"
-                                className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 bg-slate-950 text-white dark:bg-white dark:text-slate-950 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                                className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 bg-[#25a2ee] hover:bg-[#1f8ed1] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer"
                             >
                                 Search
                             </button>
                         </form>
-
-                        {/* Mobile Theme Toggle Row */}
-                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-semibold">
-                            <span>Switch Theme</span>
-                            <ThemeSwitcher variant="compact" />
-                        </div>
-
                         {menuItems.map((item) => {
                             const itemLabel = getLocalizedText(item.label, item.label_en, language) || item.label;
                             const hasChildren = Boolean(item.children && item.children.length > 0);
                             const isSubmenuOpen = Boolean(openMobileSubmenuIds[item.id]);
-                            const icon = getItemIcon(item);
 
                             return (
                                 <div key={item.id} className="space-y-1">
@@ -673,15 +691,17 @@ export const Navbar: React.FC = () => {
                                         <button
                                             type="button"
                                             onClick={() => toggleMobileSubmenu(item.id)}
-                                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer text-left"
+                                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#25a2ee] transition-colors cursor-pointer text-left"
                                         >
-                                            <span className="flex items-center gap-2.5">
-                                                {icon}
+                                            <span className="flex items-center gap-2">
                                                 <span>{itemLabel}</span>
+                                                {item.highlight && (
+                                                    <span className="text-[10px] border border-[#25a2ee] text-[#25a2ee] px-2 py-0.5 rounded-full font-bold">PRO</span>
+                                                )}
                                             </span>
                                             <ChevronDown
-                                                className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-                                                    isSubmenuOpen ? 'rotate-180 text-slate-900 dark:text-white' : ''
+                                                className={`w-4 h-4 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
+                                                    isSubmenuOpen ? 'rotate-180 text-[#25a2ee]' : ''
                                                 }`}
                                             />
                                         </button>
@@ -691,30 +711,27 @@ export const Navbar: React.FC = () => {
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             onClick={() => setMobileMenuOpen(false)}
-                                            className="flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-950 dark:hover:text-white"
+                                            className="flex items-center justify-between px-3 py-2 rounded-lg font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#25a2ee]"
                                         >
-                                            <span className="flex items-center gap-2.5">
-                                                {icon}
-                                                <span>{itemLabel}</span>
-                                            </span>
+                                            <span>{itemLabel}</span>
                                             <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                                         </a>
                                     ) : (
                                         <Link
                                             to={item.url}
                                             onClick={() => setMobileMenuOpen(false)}
-                                            className="flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-950 dark:hover:text-white"
+                                            className="flex items-center justify-between px-3 py-2 rounded-lg font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#25a2ee]"
                                         >
-                                            <span className="flex items-center gap-2.5">
-                                                {icon}
-                                                <span>{itemLabel}</span>
-                                            </span>
+                                            <span>{itemLabel}</span>
+                                            {item.highlight && (
+                                                <span className="text-[10px] border border-[#25a2ee] text-[#25a2ee] px-2 py-0.5 rounded-full font-bold">PRO</span>
+                                            )}
                                         </Link>
                                     )}
 
-                                    {/* Sub-items */}
+                                    {/* Sub-items if any (Only rendered when user clicks to open) */}
                                     {hasChildren && isSubmenuOpen && (
-                                        <div className="pl-6 space-y-1 border-l border-slate-200 dark:border-white/10 ml-4 my-1 animate-in slide-in-from-top-1 fade-in duration-200">
+                                        <div className="pl-4 space-y-1 border-l-2 border-[#25a2ee]/40 dark:border-[#25a2ee]/40 ml-3 my-1 animate-in slide-in-from-top-1 fade-in duration-200">
                                             {item.children!.map((sub) => {
                                                 const subLabel = getLocalizedText(sub.label, sub.label_en, language) || sub.label;
                                                 return sub.is_external || sub.url.startsWith('http') ? (
@@ -724,7 +741,7 @@ export const Navbar: React.FC = () => {
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         onClick={() => setMobileMenuOpen(false)}
-                                                        className="flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+                                                        className="flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-[#25a2ee]"
                                                     >
                                                         <span>• {subLabel}</span>
                                                         <ExternalLink className="w-3 h-3 text-slate-400" />
@@ -734,7 +751,7 @@ export const Navbar: React.FC = () => {
                                                         key={sub.id}
                                                         to={sub.url}
                                                         onClick={() => setMobileMenuOpen(false)}
-                                                        className="block px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+                                                        className="block px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-[#25a2ee]"
                                                     >
                                                         • {subLabel}
                                                     </Link>
@@ -753,26 +770,44 @@ export const Navbar: React.FC = () => {
                                 setMobileMenuOpen(false);
                                 toggleCart();
                             }}
-                            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                            className="w-full flex items-center justify-between px-3 py-2 rounded-lg font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-[#25a2ee] transition-colors cursor-pointer"
                         >
-                            <span className="flex items-center gap-2.5">
-                                <ShoppingCart className="w-4 h-4 text-rose-500" />
+                            <span className="flex items-center gap-2">
+                                <ShoppingCart className="w-4 h-4 text-[#25a2ee]" />
                                 <span>Cart</span>
                             </span>
                             {cartCount > 0 && (
-                                <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-rose-600 text-white">
+                                <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-[#25a2ee] text-white">
                                     {cartCount}
                                 </span>
                             )}
                         </button>
 
-                        <div className="pt-3 border-t border-slate-200 dark:border-white/10">
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                            {isPointsActive && user && (
+                                <Link
+                                    to="/earn-points"
+                                    id="navbar-points-badge-mobile"
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className="flex items-center justify-between px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl mb-3 text-xs font-bold text-amber-600 dark:text-amber-400"
+                                >
+                                    <span className="flex items-center gap-1.5">
+                                        <Gem className="w-4 h-4 text-amber-500" />
+                                        <span>My Reward Points</span>
+                                    </span>
+                                    <span className="px-2 py-0.5 bg-amber-500 text-white rounded-md text-[11px] font-extrabold flex items-center gap-1">
+                                        <Gem className="w-3 h-3 text-white" />
+                                        <span>{user.points ?? 0}</span>
+                                    </span>
+                                </Link>
+                            )}
+
                             {user ? (
                                 <div className="flex items-center gap-2 w-full">
                                     <Link
                                         to={getDashboardPath()}
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className="flex-1 py-2.5 text-center font-bold text-white bg-sky-600 hover:bg-sky-500 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                                        className="flex-1 py-2 text-center font-bold text-white bg-[#25a2ee] hover:bg-[#1784ce] rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
                                     >
                                         <Shield className="w-4 h-4" />
                                         <span>{user.role === 'admin' ? 'Admin Panel' : `Dashboard (${user.name.split(' ')[0]})`}</span>
@@ -783,7 +818,7 @@ export const Navbar: React.FC = () => {
                                             setMobileMenuOpen(false);
                                             logout();
                                         }}
-                                        className="p-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-2xl transition-colors cursor-pointer"
+                                        className="p-2 text-[#CC1200] hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors cursor-pointer"
                                         title="Logout"
                                     >
                                         <LogOut className="w-4 h-4" />
@@ -794,16 +829,16 @@ export const Navbar: React.FC = () => {
                                     <Link
                                         to="/login"
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className="py-2.5 text-center font-bold text-white bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 dark:text-slate-950 rounded-full text-xs shadow-md transition-all"
+                                        className="py-2 text-center font-bold text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-xl text-xs hover:border-[#25a2ee] hover:text-[#25a2ee] transition-all"
                                     >
                                         Login
                                     </Link>
                                     <Link
                                         to="/register"
                                         onClick={() => setMobileMenuOpen(false)}
-                                        className="py-2.5 text-center font-bold text-slate-800 dark:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 border border-slate-200 dark:border-white/15 rounded-full text-xs transition-all"
+                                        className="py-2 text-center font-bold text-white bg-[#CC1200] hover:bg-[#a80e00] rounded-xl text-xs shadow-sm transition-all"
                                     >
-                                        Register
+                                        Registration
                                     </Link>
                                 </div>
                             )}

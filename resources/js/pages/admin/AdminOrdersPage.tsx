@@ -409,12 +409,12 @@ export const AdminOrdersPage: React.FC = () => {
 
                         {pagination.lastPage > 1 && (
                             <div className="flex items-center gap-1.5 flex-wrap justify-center">
-                                {/* First Page button (Go to first page) */}
+                                {/* First Page button (Ekdom Prothom Theke) */}
                                 <button
                                     onClick={() => handlePageChange(1)}
                                     disabled={pagination.currentPage <= 1 || loading}
                                     className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                    title="First Page"
+                                    title="First Page (প্রথম পেইজ)"
                                 >
                                     <ChevronsLeft className="w-4 h-4" />
                                 </button>
@@ -424,7 +424,7 @@ export const AdminOrdersPage: React.FC = () => {
                                     onClick={() => handlePageChange(pagination.currentPage - 1)}
                                     disabled={pagination.currentPage <= 1 || loading}
                                     className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                    title="Previous Page"
+                                    title="Previous Page (পূর্ববর্তী পেইজ)"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
                                 </button>
@@ -461,7 +461,7 @@ export const AdminOrdersPage: React.FC = () => {
                                     onClick={() => handlePageChange(pagination.currentPage + 1)}
                                     disabled={pagination.currentPage >= pagination.lastPage || loading}
                                     className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                    title="Next Page"
+                                    title="Next Page (পরবর্তী পেইজ)"
                                 >
                                     <ChevronRight className="w-4 h-4" />
                                 </button>
@@ -471,7 +471,7 @@ export const AdminOrdersPage: React.FC = () => {
                                     onClick={() => handlePageChange(pagination.lastPage)}
                                     disabled={pagination.currentPage >= pagination.lastPage || loading}
                                     className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                    title="Last Page"
+                                    title="Last Page (শেষ পেইজ)"
                                 >
                                     <ChevronsRight className="w-4 h-4" />
                                 </button>

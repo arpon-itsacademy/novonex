@@ -38,7 +38,6 @@ import {
 import { useCart } from '../../context/CartContext';
 import { StudentReviewsMarquee } from '../home/StudentReviewsMarquee';
 import { VideoTestimonialsCoverflow } from '../home/VideoTestimonialsCoverflow';
-import { HeroCoverflowCarousel } from '../home/HeroCoverflowCarousel';
 
 interface PageBlockRendererProps {
     block: PageBlock;
@@ -124,23 +123,160 @@ export const PageBlockRenderer: React.FC<PageBlockRendererProps> = ({
 };
 
 /* -------------------------------------------------------------
- * 1. HERO BLOCK (Rakib's Classroom / ACS 3D Coverflow Carousel)
+ * 1. HERO BLOCK
  * ----------------------------------------------------------- */
-const HeroBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ block, isBuilder }) => {
-    const [courses, setCourses] = useState<Course[]>([]);
+const HeroBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ block }) => {
+    const { t, language } = useLanguage();
+    const s = block.settings || {};
 
-    useEffect(() => {
-        apiClient.get('/courses?per_page=6')
-            .then(res => {
-                if (res.data?.data) {
-                    setCourses(res.data.data);
-                }
-            })
-            .catch(() => {});
-    }, []);
+    const badge = getLocalizedText(s.badge, s.badge_en, language) || (language === 'en' ? t.hero.badge : s.badge);
+    const titlePart1 = getLocalizedText(s.titlePart1, s.titlePart1_en, language) || t.hero.titlePart1;
+    const titleHighlight = getLocalizedText(s.titleHighlight, s.titleHighlight_en, language) || t.hero.titleHighlight;
+    const titlePart2 = getLocalizedText(s.titlePart2, s.titlePart2_en, language) || t.hero.titlePart2;
+    const subtitle = getLocalizedText(s.subtitle, s.subtitle_en, language) || t.hero.subtitle;
+    const browseCoursesBtn = getLocalizedText(s.browseCoursesBtn, s.browseCoursesBtn_en, language) || t.hero.browseCourses;
+    const startFreeClassBtn = getLocalizedText(s.startFreeClassBtn, s.startFreeClassBtn_en, language) || t.hero.startFreeClass;
+    const trust1 = getLocalizedText(s.trust1, s.trust1_en, language) || t.hero.trustStudents;
+    const trust2 = getLocalizedText(s.trust2, s.trust2_en, language) || t.hero.trustLifetime;
+    const trust3 = getLocalizedText(s.trust3, s.trust3_en, language) || t.hero.trustDoubts;
+
+    const cardBadge = getLocalizedText(s.cardBadge, s.cardBadge_en, language) || 'Live Academy Status';
+    const physicsTitle = getLocalizedText(s.physicsTitle, s.physicsTitle_en, language) || t.hero.physicsTitle;
+    const physicsSub = getLocalizedText(s.physicsSub, s.physicsSub_en, language) || t.hero.physicsSub;
+    const teachersTitle = getLocalizedText(s.teachersTitle, s.teachersTitle_en, language) || t.hero.teachersTitle;
+    const teachersSub = getLocalizedText(s.teachersSub, s.teachersSub_en, language) || t.hero.teachersSub;
+    const studyMatTitle = getLocalizedText(s.studyMatTitle, s.studyMatTitle_en, language) || t.hero.studyMatTitle;
+    const studyMatSub = getLocalizedText(s.studyMatSub, s.studyMatSub_en, language) || t.hero.studyMatSub;
+    const joinTodayBtn = getLocalizedText(s.joinTodayBtn, s.joinTodayBtn_en, language) || t.hero.joinToday;
 
     return (
-        <HeroCoverflowCarousel courses={courses} />
+        <section className="relative overflow-hidden bg-gradient-to-b from-sky-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 pt-16 pb-24 border-b border-slate-100 dark:border-slate-800 transition-colors duration-150">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                    {/* Left Text */}
+                    <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+                        {badge && (
+                            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs sm:text-sm font-bold tracking-wide">
+                                <Sparkles className="w-4 h-4 text-sky-600 animate-pulse" />
+                                <span>{badge}</span>
+                            </div>
+                        )}
+
+                        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white leading-[1.2] tracking-tight">
+                            {titlePart1} <br />
+                            <span className="bg-gradient-to-r from-sky-600 via-sky-500 to-amber-500 bg-clip-text text-transparent">
+                                {titleHighlight}
+                            </span> <br />
+                            {titlePart2}
+                        </h1>
+
+                        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                            {subtitle}
+                        </p>
+
+                        <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+                            {browseCoursesBtn && (
+                                <Link
+                                    to={s.browseCoursesLink || '/courses'}
+                                    className="w-full sm:w-auto px-8 py-4 rounded-xl bg-sky-600 text-white font-bold text-base shadow-lg shadow-sky-600/30 hover:bg-sky-700 hover:shadow-xl hover:shadow-sky-600/40 transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                                >
+                                    <span>{browseCoursesBtn}</span>
+                                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                                </Link>
+                            )}
+                            {startFreeClassBtn && (
+                                <Link
+                                    to={s.startFreeClassLink || '/courses'}
+                                    className="w-full sm:w-auto px-8 py-4 rounded-xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-base hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                                >
+                                    <PlayCircle className="w-5 h-5 text-emerald-600" />
+                                    <span>{startFreeClassBtn}</span>
+                                </Link>
+                            )}
+                        </div>
+
+                        {/* Trust badges */}
+                        <div className="pt-6 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs text-slate-500 dark:text-slate-400 font-medium border-t border-slate-200/60 dark:border-slate-800">
+                            {trust1 && (
+                                <span className="flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                    {trust1}
+                                </span>
+                            )}
+                            {trust2 && (
+                                <span className="flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                    {trust2}
+                                </span>
+                            )}
+                            {trust3 && (
+                                <span className="flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                    {trust3}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Right Visual Card */}
+                    <div className="lg:col-span-5 relative">
+                        <div className="relative mx-auto max-w-md lg:max-w-none bg-gradient-to-tr from-sky-500 via-sky-600 to-amber-500 p-1 rounded-3xl shadow-2xl shadow-sky-500/20">
+                            <div className="bg-slate-900 rounded-[22px] p-6 text-white space-y-6">
+                                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-3 h-3 rounded-full bg-rose-500" />
+                                        <div className="w-3 h-3 rounded-full bg-amber-500" />
+                                        <div className="w-3 h-3 rounded-full bg-emerald-500" />
+                                    </div>
+                                    <span className="text-xs font-semibold text-slate-400">{cardBadge}</span>
+                                </div>
+
+                                <div className="space-y-4">
+                                    <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
+                                        <div className="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                                            <BookOpen className="w-6 h-6" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-white">{physicsTitle}</h4>
+                                            <p className="text-xs text-slate-400">{physicsSub}</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
+                                        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                            <Users className="w-6 h-6" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-white">{teachersTitle}</h4>
+                                            <p className="text-xs text-slate-400">{teachersSub}</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
+                                        <div className="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                                            <Award className="w-6 h-6" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-white">{studyMatTitle}</h4>
+                                            <p className="text-xs text-slate-400">{studyMatSub}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="pt-2 text-center">
+                                    <Link
+                                        to="/register"
+                                        className="block w-full py-3 bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 hover:from-sky-600 hover:to-sky-800 text-white font-bold rounded-xl text-sm shadow-md shadow-sky-500/25 transition-all cursor-pointer"
+                                    >
+                                        {joinTodayBtn}
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
     );
 };
 
@@ -266,14 +402,14 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                             key={tab.id}
                             type="button"
                             onClick={() => handleTabClick(tab)}
-                            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-md font-black'
-                                : 'bg-slate-100 text-slate-700 hover:text-slate-950 hover:bg-slate-200 border border-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/10'
+                            className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected
+                                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 shadow-2xs'
                                 }`}
                         >
                             <span>{tab.label}</span>
                             {tab.type === 'html' && (
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${isSelected ? 'bg-black/20 text-black dark:bg-black/20 dark:text-black' : 'bg-amber-400/20 text-amber-600 dark:text-amber-300'
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${isSelected ? 'bg-white/20 text-white' : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
                                     }`}>
                                     HTML
                                 </span>
@@ -298,14 +434,14 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                 };
                                 handleTabClick(customTab);
                             }}
-                            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${isSelected
-                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-md font-black'
-                                : 'bg-slate-100 text-slate-700 hover:text-slate-950 hover:bg-slate-200 border border-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/10'
+                            className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${isSelected
+                                ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 shadow-2xs'
                                 }`}
                         >
                             <span>{cat.name}</span>
                             {cat.courses_count !== undefined && cat.courses_count > 0 && (
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white dark:bg-black/20 dark:text-black' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400'
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                                     }`}>
                                     {cat.courses_count}
                                 </span>
@@ -317,7 +453,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
 
             {/* TAB CONTENT: EITHER CUSTOM HTML WIDGET OR COURSES GRID */}
             {activeTab?.type === 'html' ? (
-                <div className="bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200 dark:border-white/10 p-6 sm:p-8 shadow-xl text-slate-900 dark:text-white">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xs">
                     {activeTab.cssContent && (
                         <style>{activeTab.cssContent}</style>
                     )}
@@ -333,16 +469,16 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                     {loading ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             {[1, 2, 3].map((n) => (
-                                <div key={n} className="bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200 dark:border-white/10 p-4 animate-pulse space-y-4">
-                                    <div className="h-48 bg-slate-100 dark:bg-white/5 rounded-2xl" />
-                                    <div className="h-6 bg-slate-100 dark:bg-white/5 rounded w-3/4" />
-                                    <div className="h-4 bg-slate-100 dark:bg-white/5 rounded w-1/2" />
+                                <div key={n} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-4 animate-pulse space-y-4">
+                                    <div className="h-48 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+                                    <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-3/4" />
+                                    <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/2" />
                                 </div>
                             ))}
                         </div>
                     ) : courses.length === 0 ? (
-                        <div className="text-center py-12 bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 space-y-2">
-                            <BookOpen className="w-10 h-10 text-slate-400 dark:text-slate-500 mx-auto" />
+                        <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 space-y-2">
+                            <BookOpen className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
                             <p className="font-semibold">{t.courses.emptyCourses}</p>
                         </div>
                     ) : (
@@ -352,7 +488,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                 return (
                                     <div
                                         key={course.id}
-                                        className="group bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm hover:shadow-2xl hover:border-slate-300 dark:hover:border-white/25 transition-all flex flex-col overflow-hidden relative text-slate-900 dark:text-white"
+                                        className="group bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs hover:shadow-2xl hover:border-sky-400 dark:hover:border-sky-500 transition-all flex flex-col overflow-hidden relative"
                                     >
                                         {/* Thumbnail Header */}
                                         <Link to={`/courses/${course.slug}`} className="block relative aspect-video bg-slate-900 overflow-hidden cursor-pointer group/thumb">
@@ -406,17 +542,17 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                     </span>
                                                 </div>
 
-                                                <h3 className="text-base sm:text-lg font-black text-white group-hover:text-rose-400 transition-colors line-clamp-2">
+                                                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 transition-colors line-clamp-2">
                                                     <Link
                                                         to={`/courses/${course.slug}`}
-                                                        className="hover:text-rose-400 transition-colors cursor-pointer"
+                                                        className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors cursor-pointer"
                                                     >
                                                         {course.title}
                                                     </Link>
                                                 </h3>
 
                                                 {/* Course feature checklist */}
-                                                <div className="space-y-1.5 pt-1 text-xs text-slate-300">
+                                                <div className="space-y-1.5 pt-1 text-xs text-slate-600 dark:text-slate-300">
                                                     {((course.features && Array.isArray(course.features) && course.features.length > 0)
                                                         ? course.features.filter((f: any) => typeof f === 'string' && f.trim().length > 0)
                                                         : [
@@ -426,7 +562,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                         ]
                                                     ).slice(0, 4).map((feat: string, fIdx: number) => (
                                                         <div key={fIdx} className="flex items-start gap-1.5">
-                                                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                                                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
                                                             <span className="line-clamp-1 leading-tight">{feat}</span>
                                                         </div>
                                                     ))}
@@ -434,10 +570,10 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                             </div>
 
                                             {/* Pricing & Instructor Row */}
-                                            <div className="pt-4 border-t border-white/10 space-y-3">
+                                            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                                                 <div className="flex items-center justify-between">
-                                                    <div className="text-xs font-medium text-slate-400 truncate mr-2">
-                                                        Instructor: <span className="font-bold text-white">
+                                                    <div className="text-xs font-medium text-slate-500 truncate mr-2">
+                                                        Instructor: <span className="font-bold text-slate-800 dark:text-slate-200">
                                                             {course.instructors && course.instructors.length > 0
                                                                 ? course.instructors[0].name
                                                                 : (course.instructor?.name || 'Expert Mentor')}
@@ -446,15 +582,15 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
 
                                                     <div className="text-right shrink-0">
                                                         {(course as any).is_enrolled ? (
-                                                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-500/20 text-emerald-400 font-bold text-xs rounded-full border border-emerald-500/30">
-                                                                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-bold text-xs rounded-full border border-emerald-200 dark:border-emerald-800">
+                                                                <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                                                 <span>Enrolled</span>
                                                             </span>
                                                         ) : course.price === 0 ? (
-                                                            <span className="text-lg font-black text-emerald-400">Free</span>
+                                                            <span className="text-lg font-black text-emerald-600">Free</span>
                                                         ) : (
                                                             <div className="flex items-baseline gap-1.5">
-                                                                <span className="text-xl font-black text-white">
+                                                                <span className="text-xl font-black text-sky-600 dark:text-sky-400">
                                                                     {formatBDT(
                                                                         course.sale_price !== null && course.sale_price !== undefined && Number(course.sale_price) < Number(course.price)
                                                                             ? Number(course.sale_price)
@@ -462,7 +598,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                                     )}
                                                                 </span>
                                                                 {course.sale_price !== null && course.sale_price !== undefined && Number(course.sale_price) < Number(course.price) && (
-                                                                    <span className="text-xs text-slate-500 line-through">
+                                                                    <span className="text-xs text-slate-400 line-through">
                                                                         {formatBDT(course.price)}
                                                                     </span>
                                                                 )}
@@ -475,7 +611,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                                     <Link
                                                         to={`/courses/${course.slug}`}
-                                                        className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 dark:bg-white/10 dark:hover:bg-white/15 dark:text-white dark:border-white/10 font-bold text-xs text-center transition-all cursor-pointer flex items-center justify-center"
+                                                        className="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-xs text-slate-700 dark:text-slate-200 text-center transition-all cursor-pointer flex items-center justify-center"
                                                     >
                                                         View Details
                                                     </Link>
@@ -491,14 +627,14 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                         <button
                                                             type="button"
                                                             onClick={() => addToCart(course)}
-                                                            className={`py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md ${
+                                                            className={`py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs ${
                                                                 isInCart(course.id)
                                                                     ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20'
-                                                                    : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow-red-600/30'
+                                                                    : 'bg-[#25a2ee] hover:bg-[#1f8ed1] text-white shadow-sky-500/20'
                                                             }`}
                                                         >
                                                             <ShoppingCart className="w-3.5 h-3.5" />
-                                                            <span>{isInCart(course.id) ? 'In Cart' : 'Enroll Now'}</span>
+                                                            <span>{isInCart(course.id) ? 'In Cart' : 'Add to Cart'}</span>
                                                         </button>
                                                     )}
                                                 </div>
@@ -526,8 +662,8 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                         <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200" />
                         <span>
                             {activeTabItem?.type === 'category' && activeTabItem?.categorySlug && activeTabItem?.categorySlug !== 'all'
-                                ? `Browse All ${activeTabItem.label} Courses`
-                                : 'Browse All Courses'}
+                                ? (language === 'bn' ? `${activeTabItem.label}-এর সকল কোর্স দেখুন` : `Browse All ${activeTabItem.label} Courses`)
+                                : (language === 'bn' ? 'সকল কোর্স দেখুন' : 'Browse All Courses')}
                         </span>
                         <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1.5 transition-transform" />
                     </Link>

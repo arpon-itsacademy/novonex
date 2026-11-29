@@ -16,17 +16,18 @@ const STORAGE_KEY = 'novonex_theme';
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function getSystemTheme(): ResolvedTheme {
-    return 'dark';
+    if (typeof window === 'undefined') return 'light';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [theme, setThemeState] = useState<Theme>(() => {
-        if (typeof window === 'undefined') return 'dark';
+        if (typeof window === 'undefined') return 'system';
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved === 'light' || saved === 'dark') {
+        if (saved === 'light' || saved === 'dark' || saved === 'system') {
             return saved;
         }
-        return 'dark';
+        return 'system';
     });
 
     const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);

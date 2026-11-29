@@ -36,7 +36,6 @@ import { useCart } from '../../context/CartContext';
 import { StudentReviewsMarquee } from '../../components/home/StudentReviewsMarquee';
 import { PagePreloader } from '../../components/shared/PagePreloader';
 import { VideoTestimonialsCoverflow } from '../../components/home/VideoTestimonialsCoverflow';
-import { HeroCoverflowCarousel } from '../../components/home/HeroCoverflowCarousel';
 
 interface FeaturedTeacher {
     id: number;
@@ -342,8 +341,157 @@ export const HomePage: React.FC = () => {
                 </Link>
             </div>
 
-            {/* 1. HERO SECTION (Rakib's Classroom / ACS 3D Coverflow Style) */}
-            <HeroCoverflowCarousel courses={courses} />
+            {/* 1. HERO SECTION */}
+            <section className="relative overflow-hidden bg-gradient-to-b from-sky-50/70 via-white to-slate-50/50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 pt-8 sm:pt-14 pb-16 sm:pb-24 border-b border-slate-100 dark:border-slate-800 transition-colors">
+                {/* Decorative background blurs */}
+                <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#25a2ee]/10 rounded-full blur-3xl -z-10 pointer-events-none" />
+                <div className="absolute bottom-0 left-10 w-96 h-96 bg-[#CC1200]/10 rounded-full blur-3xl -z-10 pointer-events-none" />
+
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                        {/* Left Content Column */}
+                        <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+                            {/* Trust Badge */}
+                            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#25a2ee]/10 to-[#CC1200]/10 text-[#25a2ee] border border-[#25a2ee]/30 text-xs sm:text-sm font-extrabold tracking-wide shadow-2xs">
+                                <span className="flex h-2.5 w-2.5 relative">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#CC1200] opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#CC1200]"></span>
+                                </span>
+                                <span>Bangladesh's Premier Online Learning Platform</span>
+                            </div>
+
+                            {/* Headline */}
+                            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white leading-[1.2] tracking-tight">
+                                Where Dreams Turn into Reality, <br />
+                                <span className="bg-gradient-to-r from-[#25a2ee] via-[#25a2ee] to-[#CC1200] bg-clip-text text-transparent">
+                                    From Concept Clarity
+                                </span> <br />
+                                To Admission Success!
+                            </h1>
+
+                            {/* Subtitle */}
+                            <p className="text-sm sm:text-base lg:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
+                                Master every topic with 100% confidence through expert-led Live & Full HD recorded classes, chapter-wise lecture sheets, <strong className="text-[#25a2ee] font-bold">24/7 NexPilot AI Doubt Solving</strong>, and real-time model tests.
+                            </p>
+
+                            {/* Dual CTAs */}
+                            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
+                                <Link
+                                    to="/courses"
+                                    className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-[#CC1200] hover:bg-[#a80e00] text-white font-extrabold text-sm sm:text-base shadow-lg shadow-[#CC1200]/30 hover:shadow-xl hover:shadow-[#CC1200]/40 transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                                >
+                                    <span>Explore Courses</span>
+                                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1.5 transition-transform" />
+                                </Link>
+
+                                <Link
+                                    to="/student/exams"
+                                    className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-[#25a2ee] text-[#25a2ee] font-extrabold text-sm sm:text-base hover:bg-[#25a2ee] hover:text-white transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                                >
+                                    <ClipboardList className="w-5 h-5 text-current" />
+                                    <span>Take Online Exams</span>
+                                </Link>
+                            </div>
+
+                            {/* Metrics Counter Bar */}
+                            <div className="pt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-slate-200/80 dark:border-slate-800 text-left">
+                                <div className="space-y-0.5">
+                                    <div className="text-2xl sm:text-3xl font-black text-[#25a2ee]">50,000+</div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Active Learners</div>
+                                </div>
+                                <div className="space-y-0.5">
+                                    <div className="text-2xl sm:text-3xl font-black text-[#CC1200]">100+</div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Flagship Courses</div>
+                                </div>
+                                <div className="space-y-0.5">
+                                    <div className="text-2xl sm:text-3xl font-black text-[#25a2ee]">98%</div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Success Rate</div>
+                                </div>
+                                <div className="space-y-0.5">
+                                    <div className="text-2xl sm:text-3xl font-black text-[#CC1200]">24/7</div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">AI Doubt Solver</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Right Interactive Visual Card */}
+                        <div className="lg:col-span-5 relative">
+                            <div className="relative mx-auto max-w-md lg:max-w-none bg-gradient-to-tr from-[#25a2ee] to-[#CC1200] p-1 rounded-3xl shadow-2xl shadow-[#25a2ee]/25">
+                                <div className="bg-slate-900 rounded-[22px] p-6 text-white space-y-5">
+                                    {/* Card Header */}
+                                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                                        <div className="flex items-center gap-2">
+                                            <span className="flex h-2.5 w-2.5 relative">
+                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#CC1200] opacity-75"></span>
+                                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#CC1200]"></span>
+                                            </span>
+                                            <span className="text-xs font-bold text-[#CC1200] uppercase tracking-wide">
+                                                Live Flagship Program
+                                            </span>
+                                        </div>
+                                        <span className="text-[11px] font-bold px-2 py-0.5 bg-[#25a2ee]/20 text-[#25a2ee] rounded-md">
+                                            Academic Cycle 2026-27
+                                        </span>
+                                    </div>
+
+                                    {/* Program Card Title */}
+                                    <div>
+                                        <h3 className="text-lg sm:text-xl font-black text-white leading-snug">
+                                            HSC Academic & Admission Complete Preparation Cycle
+                                        </h3>
+                                        <p className="text-xs text-slate-400 mt-1">
+                                            Complete board syllabus and admission prep for Physics, Chemistry, Higher Math, and Biology on a single platform.
+                                        </p>
+                                    </div>
+
+                                    {/* Highlights list with icons */}
+                                    <div className="space-y-2.5">
+                                        <div className="bg-slate-800/90 p-3 rounded-xl border border-slate-700/60 flex items-center gap-3">
+                                            <div className="w-9 h-9 rounded-lg bg-[#25a2ee]/20 text-[#25a2ee] flex items-center justify-center shrink-0">
+                                                <Video className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-xs font-bold text-white">Live & Full HD Recorded Classes</h4>
+                                                <p className="text-[11px] text-slate-400">Unlimited revision archive until exams conclude</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-slate-800/90 p-3 rounded-xl border border-slate-700/60 flex items-center gap-3">
+                                            <div className="w-9 h-9 rounded-lg bg-[#25a2ee]/20 text-[#25a2ee] flex items-center justify-center shrink-0">
+                                                <Bot className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-xs font-bold text-white">NexPilot AI Doubt Solver</h4>
+                                                <p className="text-[11px] text-slate-400">Instant conceptual explanation whenever you get stuck</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-slate-800/90 p-3 rounded-xl border border-slate-700/60 flex items-center gap-3">
+                                            <div className="w-9 h-9 rounded-lg bg-[#CC1200]/20 text-[#CC1200] flex items-center justify-center shrink-0">
+                                                <ClipboardList className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-xs font-bold text-white">Board & Admission Standard Model Tests</h4>
+                                                <p className="text-[11px] text-slate-400">Real-time merit position and analysis with negative marking</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Action Button */}
+                                    <div className="pt-2">
+                                        <Link
+                                            to="/courses"
+                                            className="block w-full py-3.5 bg-gradient-to-r from-[#25a2ee] to-[#CC1200] hover:opacity-95 text-white font-extrabold rounded-xl text-center text-sm shadow-md shadow-[#25a2ee]/25 transition-all cursor-pointer"
+                                        >
+                                            Enroll in Batch Now
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             {/* 2. BONDI PATHSHALA STYLE ACADEMIC SEGMENTS (Quick Jump Cards) */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -673,8 +821,8 @@ export const HomePage: React.FC = () => {
                             {(() => {
                                 const activeCat = categories.find((c) => c.slug === activeCategory);
                                 return activeCat
-                                    ? `Browse All ${activeCat.name} Courses`
-                                    : 'Browse All Courses';
+                                    ? (language === 'bn' ? `${activeCat.name}-এর সকল কোর্স দেখুন` : `Browse All ${activeCat.name} Courses`)
+                                    : (language === 'bn' ? 'সকল কোর্স দেখুন' : 'Browse All Courses');
                             })()}
                         </span>
                         <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1.5 transition-transform" />

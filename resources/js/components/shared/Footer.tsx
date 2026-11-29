@@ -13,7 +13,7 @@ export const Footer: React.FC = () => {
 
     const logoUrl = footer?.logo_url || settings?.logo_url || settings?.header_settings?.logo_url;
 
-    const bgColor = footer?.bg_color || '#07080c';
+    const bgColor = footer?.bg_color || '#0f172a';
     const brandTitle = getLocalizedText(footer?.brand_title, footer?.brand_title_en, language)
         || (settings?.site_name ? settings.site_name.split(' ')[0] : 'NovoNex');
     const brandSubtitle = getLocalizedText(footer?.brand_subtitle, footer?.brand_subtitle_en, language)
@@ -67,7 +67,7 @@ export const Footer: React.FC = () => {
     const bottomCredit = getLocalizedText(footer?.bottom_credit, footer?.bottom_credit_en, language) || defaultCredit;
 
     return (
-        <footer style={{ backgroundColor: bgColor }} className="text-slate-300 pt-16 pb-12 border-t border-white/10 transition-colors">
+        <footer style={{ backgroundColor: bgColor }} className="text-slate-300 pt-16 pb-12 border-t border-slate-800 transition-colors">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
                     {/* Brand Info */}
