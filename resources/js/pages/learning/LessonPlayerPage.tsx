@@ -26,7 +26,8 @@ import {
     Eye,
     Star,
     Edit3,
-    Gem
+    Gem,
+    FileText
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -47,8 +48,19 @@ export const LessonPlayerPage: React.FC = () => {
     const [isCompleted, setIsCompleted] = useState(false);
     const [comments, setComments] = useState<LessonComment[]>([]);
     const [commentText, setCommentText] = useState('');
+    const [commentAttachment, setCommentAttachment] = useState<File | null>(null);
+    const [commentAttachmentPreview, setCommentAttachmentPreview] = useState<string | null>(null);
+    const commentFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
     const [replyText, setReplyText] = useState<Record<number, string>>({});
+    const [replyAttachment, setReplyAttachment] = useState<Record<number, File | null>>({});
+    const [replyAttachmentPreview, setReplyAttachmentPreview] = useState<Record<number, string | null>>({});
+    const replyFileInputRefs = React.useRef<Record<number, HTMLInputElement | null>>({});
     const [activeReplyId, setActiveReplyId] = useState<number | null>(null);
+    const [submittingReply, setSubmittingReply] = useState<Record<number, boolean>>({});
+
+    // Lightbox modal for full-size image attachment preview
+    const [previewModalImage, setPreviewModalImage] = useState<string | null>(null);
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -256,17 +268,80 @@ export const LessonPlayerPage: React.FC = () => {
         }
     };
 
+    const handleCommentFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (file.size > 20 * 1024 * 1024) {
+            alert('File size must be under 20MB');
+            return;
+        }
+
+        setCommentAttachment(file);
+        if (file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = () => setCommentAttachmentPreview(reader.result as string);
+            reader.readAsDataURL(file);
+        } else {
+            setCommentAttachmentPreview(null);
+        }
+    };
+
+    const handleRemoveCommentFile = () => {
+        setCommentAttachment(null);
+        setCommentAttachmentPreview(null);
+        if (commentFileInputRef.current) {
+            commentFileInputRef.current.value = '';
+        }
+    };
+
+    const handleReplyFileChange = (commentId: number, e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (file.size > 20 * 1024 * 1024) {
+            alert('File size must be under 20MB');
+            return;
+        }
+
+        setReplyAttachment(prev => ({ ...prev, [commentId]: file }));
+        if (file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = () => setReplyAttachmentPreview(prev => ({ ...prev, [commentId]: reader.result as string }));
+            reader.readAsDataURL(file);
+        } else {
+            setReplyAttachmentPreview(prev => ({ ...prev, [commentId]: null }));
+        }
+    };
+
+    const handleRemoveReplyFile = (commentId: number) => {
+        setReplyAttachment(prev => ({ ...prev, [commentId]: null }));
+        setReplyAttachmentPreview(prev => ({ ...prev, [commentId]: null }));
+        if (replyFileInputRefs.current[commentId]) {
+            replyFileInputRefs.current[commentId]!.value = '';
+        }
+    };
+
     const handlePostComment = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!commentText.trim() || !lesson) return;
+        if ((!commentText.trim() && !commentAttachment) || !lesson) return;
 
         setSubmittingComment(true);
         try {
-            const { data } = await apiClient.post(`/learning/lessons/${lesson.id}/comments`, {
-                content: commentText,
+            const formData = new FormData();
+            if (commentText.trim()) {
+                formData.append('content', commentText.trim());
+            }
+            if (commentAttachment) {
+                formData.append('attachment', commentAttachment);
+            }
+
+            const { data } = await apiClient.post(`/learning/lessons/${lesson.id}/comments`, formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
             });
             setComments(prev => [data.comment, ...prev]);
             setCommentText('');
+            handleRemoveCommentFile();
             alert('Your question has been posted. A notification was sent to the course instructor.');
         } catch (err: any) {
             alert(err.response?.data?.message || 'Failed to submit comment.');
@@ -276,12 +351,22 @@ export const LessonPlayerPage: React.FC = () => {
     };
 
     const handlePostReply = async (commentId: number) => {
-        const text = replyText[commentId];
-        if (!text || !text.trim()) return;
+        const text = replyText[commentId] || '';
+        const file = replyAttachment[commentId];
+        if (!text.trim() && !file) return;
 
+        setSubmittingReply(prev => ({ ...prev, [commentId]: true }));
         try {
-            const { data } = await apiClient.post(`/learning/comments/${commentId}/reply`, {
-                content: text,
+            const formData = new FormData();
+            if (text.trim()) {
+                formData.append('content', text.trim());
+            }
+            if (file) {
+                formData.append('attachment', file);
+            }
+
+            const { data } = await apiClient.post(`/learning/comments/${commentId}/reply`, formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
             });
             setComments(prev => prev.map(c => {
                 if (c.id === commentId) {
@@ -293,8 +378,13 @@ export const LessonPlayerPage: React.FC = () => {
                 return c;
             }));
             setReplyText(prev => ({ ...prev, [commentId]: '' }));
+            handleRemoveReplyFile(commentId);
             setActiveReplyId(null);
-        } catch {}
+        } catch (err: any) {
+            alert(err.response?.data?.message || 'Failed to submit reply.');
+        } finally {
+            setSubmittingReply(prev => ({ ...prev, [commentId]: false }));
+        }
     };
 
     // Calculate Previous & Next lesson navigation
@@ -816,10 +906,57 @@ export const LessonPlayerPage: React.FC = () => {
                                     placeholder="Type your question or doubt about this lesson..."
                                     className="w-full p-4 bg-slate-900 border border-slate-800 rounded-2xl text-xs sm:text-sm text-slate-200 focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                                 />
-                                <div className="flex justify-end">
+
+                                {/* Selected Comment Attachment Preview */}
+                                {commentAttachment && (
+                                    <div className="flex items-center gap-3 p-2.5 bg-slate-800/80 border border-slate-700 rounded-xl">
+                                        {commentAttachmentPreview ? (
+                                            <img
+                                                src={commentAttachmentPreview}
+                                                alt="Attachment preview"
+                                                className="w-12 h-12 object-cover rounded-lg border border-slate-600"
+                                            />
+                                        ) : (
+                                            <div className="w-10 h-10 rounded-lg bg-sky-950 border border-sky-800/60 flex items-center justify-center text-sky-400">
+                                                <FileText className="w-5 h-5" />
+                                            </div>
+                                        )}
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-xs font-semibold text-slate-200 truncate">{commentAttachment.name}</p>
+                                            <p className="text-[10px] text-slate-400">{(commentAttachment.size / 1024).toFixed(1)} KB</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={handleRemoveCommentFile}
+                                            className="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-700/60 transition-colors"
+                                            title="Remove attachment"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                )}
+
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            ref={commentFileInputRef}
+                                            type="file"
+                                            onChange={handleCommentFileChange}
+                                            accept="image/*,.pdf,.doc,.docx,.txt,.zip,.rar,.xls,.xlsx,.ppt,.pptx"
+                                            className="hidden"
+                                            id="comment-file-input"
+                                        />
+                                        <label
+                                            htmlFor="comment-file-input"
+                                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium cursor-pointer border border-slate-700 transition-colors"
+                                        >
+                                            <Paperclip className="w-3.5 h-3.5 text-sky-400" />
+                                            <span>Attach Photo / File</span>
+                                        </label>
+                                    </div>
                                     <button
                                         type="submit"
-                                        disabled={submittingComment || !commentText.trim()}
+                                        disabled={submittingComment || (!commentText.trim() && !commentAttachment)}
                                         className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 transition-all disabled:opacity-50"
                                     >
                                         <Send className="w-3.5 h-3.5" />
@@ -857,9 +994,54 @@ export const LessonPlayerPage: React.FC = () => {
                                                 </span>
                                             </div>
 
-                                            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed pl-10">
-                                                {comment.content}
-                                            </p>
+                                            {comment.content && (
+                                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed pl-10 whitespace-pre-wrap">
+                                                    {comment.content}
+                                                </p>
+                                            )}
+
+                                            {/* Comment Attachment */}
+                                            {comment.attachment_url && (
+                                                <div className="pl-10">
+                                                    {comment.attachment_type === 'image' ? (
+                                                        <div 
+                                                            onClick={() => setPreviewModalImage(comment.attachment_url!)}
+                                                            className="inline-block relative group cursor-pointer overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950 max-w-xs transition-all hover:border-sky-500 shadow-md"
+                                                        >
+                                                            <img 
+                                                                src={comment.attachment_url} 
+                                                                alt={comment.attachment_name || 'Attached image'} 
+                                                                className="max-h-56 max-w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                                                loading="lazy"
+                                                            />
+                                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-white text-xs font-semibold transition-opacity">
+                                                                <Eye className="w-4 h-4" />
+                                                                <span>View Full Image</span>
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <a
+                                                            href={comment.attachment_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            download={comment.attachment_name || true}
+                                                            className="inline-flex items-center gap-2.5 px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs text-sky-400 hover:text-sky-300 transition-colors group"
+                                                        >
+                                                            <div className="w-7 h-7 rounded-lg bg-sky-950 border border-sky-800/60 flex items-center justify-center text-sky-400 group-hover:scale-105 transition-transform">
+                                                                <FileText className="w-4 h-4" />
+                                                            </div>
+                                                            <div className="text-left">
+                                                                <span className="font-semibold block max-w-xs truncate text-slate-200 group-hover:text-white">
+                                                                    {comment.attachment_name || 'Attached File'}
+                                                                </span>
+                                                                <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                                                                    <Download className="w-3 h-3" /> Download / Open
+                                                                </span>
+                                                            </div>
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            )}
 
                                             {/* Nested Replies */}
                                             {comment.replies && comment.replies.length > 0 && (
@@ -867,7 +1049,7 @@ export const LessonPlayerPage: React.FC = () => {
                                                     {comment.replies.map((reply) => (
                                                         <div
                                                             key={reply.id}
-                                                            className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700/50 text-xs space-y-1"
+                                                            className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700/50 text-xs space-y-1.5"
                                                         >
                                                             <div className="flex items-center justify-between">
                                                                 <div className="flex items-center gap-2">
@@ -880,7 +1062,46 @@ export const LessonPlayerPage: React.FC = () => {
                                                                     {new Date(reply.created_at).toLocaleDateString('en-US')}
                                                                 </span>
                                                             </div>
-                                                            <p className="text-slate-300 pl-1">{reply.content}</p>
+                                                            {reply.content && (
+                                                                <p className="text-slate-300 pl-1 whitespace-pre-wrap">{reply.content}</p>
+                                                            )}
+
+                                                            {/* Reply Attachment */}
+                                                            {reply.attachment_url && (
+                                                                <div className="pl-1 pt-1">
+                                                                    {reply.attachment_type === 'image' ? (
+                                                                        <div 
+                                                                            onClick={() => setPreviewModalImage(reply.attachment_url!)}
+                                                                            className="inline-block relative group cursor-pointer overflow-hidden rounded-lg border border-slate-700 bg-slate-950 max-w-xs transition-all hover:border-sky-500 shadow-xs"
+                                                                        >
+                                                                            <img 
+                                                                                src={reply.attachment_url} 
+                                                                                alt={reply.attachment_name || 'Attached image'} 
+                                                                                className="max-h-40 max-w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                                                                loading="lazy"
+                                                                            />
+                                                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1 text-white text-[10px] font-semibold transition-opacity">
+                                                                                <Eye className="w-3.5 h-3.5" />
+                                                                                <span>View Image</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <a
+                                                                            href={reply.attachment_url}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            download={reply.attachment_name || true}
+                                                                            className="inline-flex items-center gap-2 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-sky-400 hover:text-sky-300 transition-colors group"
+                                                                        >
+                                                                            <FileText className="w-3.5 h-3.5 text-sky-400" />
+                                                                            <span className="text-[11px] font-medium max-w-[200px] truncate text-slate-200 group-hover:text-white">
+                                                                                {reply.attachment_name || 'Attached File'}
+                                                                            </span>
+                                                                            <Download className="w-3 h-3 text-slate-400" />
+                                                                        </a>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     ))}
                                                 </div>
@@ -889,26 +1110,80 @@ export const LessonPlayerPage: React.FC = () => {
                                             {/* Reply Action */}
                                             <div className="pl-10 pt-1">
                                                 {activeReplyId === comment.id ? (
-                                                    <div className="flex gap-2">
-                                                        <input
-                                                            type="text"
-                                                            value={replyText[comment.id] || ''}
-                                                            onChange={(e) => setReplyText(prev => ({ ...prev, [commentId(comment.id)]: e.target.value }))}
-                                                            placeholder="Type your reply..."
-                                                            className="flex-1 px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white"
-                                                        />
-                                                        <button
-                                                            onClick={() => handlePostReply(comment.id)}
-                                                            className="px-4 py-1.5 bg-sky-600 text-white font-bold text-xs rounded-xl"
-                                                        >
-                                                            Send
-                                                        </button>
-                                                        <button
-                                                            onClick={() => setActiveReplyId(null)}
-                                                            className="px-3 py-1.5 text-slate-400 text-xs"
-                                                        >
-                                                            Cancel
-                                                        </button>
+                                                    <div className="space-y-2 mt-2 bg-slate-800/50 p-3 rounded-xl border border-slate-700">
+                                                        <div className="flex gap-2">
+                                                            <input
+                                                                type="text"
+                                                                value={replyText[comment.id] || ''}
+                                                                onChange={(e) => setReplyText(prev => ({ ...prev, [commentId(comment.id)]: e.target.value }))}
+                                                                placeholder="Type your reply..."
+                                                                className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                                                            />
+                                                        </div>
+
+                                                        {/* Reply attachment preview */}
+                                                        {replyAttachment[comment.id] && (
+                                                            <div className="flex items-center gap-2 p-2 bg-slate-900 rounded-lg border border-slate-700">
+                                                                {replyAttachmentPreview[comment.id] ? (
+                                                                    <img 
+                                                                        src={replyAttachmentPreview[comment.id]!} 
+                                                                        alt="Preview" 
+                                                                        className="w-8 h-8 object-cover rounded border border-slate-600"
+                                                                    />
+                                                                ) : (
+                                                                    <FileText className="w-4 h-4 text-sky-400" />
+                                                                )}
+                                                                <span className="text-[11px] text-slate-300 truncate flex-1">
+                                                                    {replyAttachment[comment.id]!.name}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleRemoveReplyFile(comment.id)}
+                                                                    className="p-1 text-slate-400 hover:text-rose-400"
+                                                                >
+                                                                    <X className="w-3.5 h-3.5" />
+                                                                </button>
+                                                            </div>
+                                                        )}
+
+                                                        <div className="flex items-center justify-between pt-1">
+                                                            <div className="flex items-center gap-1.5">
+                                                                <input
+                                                                    ref={el => { replyFileInputRefs.current[comment.id] = el; }}
+                                                                    type="file"
+                                                                    onChange={(e) => handleReplyFileChange(comment.id, e)}
+                                                                    accept="image/*,.pdf,.doc,.docx,.txt,.zip,.rar,.xls,.xlsx,.ppt,.pptx"
+                                                                    className="hidden"
+                                                                    id={`reply-file-input-${comment.id}`}
+                                                                />
+                                                                <label
+                                                                    htmlFor={`reply-file-input-${comment.id}`}
+                                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-[11px] text-slate-300 hover:text-white cursor-pointer transition-colors"
+                                                                >
+                                                                    <Paperclip className="w-3 h-3 text-sky-400" />
+                                                                    <span>Attach Photo/File</span>
+                                                                </label>
+                                                            </div>
+                                                            <div className="flex items-center gap-2">
+                                                                <button
+                                                                    onClick={() => {
+                                                                        setActiveReplyId(null);
+                                                                        handleRemoveReplyFile(comment.id);
+                                                                    }}
+                                                                    className="px-3 py-1.5 text-slate-400 hover:text-slate-200 text-xs"
+                                                                >
+                                                                    Cancel
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handlePostReply(comment.id)}
+                                                                    disabled={submittingReply[comment.id] || (!replyText[comment.id]?.trim() && !replyAttachment[comment.id])}
+                                                                    className="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl flex items-center gap-1 transition-all"
+                                                                >
+                                                                    <Send className="w-3 h-3" />
+                                                                    <span>{submittingReply[comment.id] ? 'Sending...' : 'Send'}</span>
+                                                                </button>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 ) : (
                                                     <button
@@ -1003,6 +1278,42 @@ export const LessonPlayerPage: React.FC = () => {
                     </div>
                 </aside>
             </div>
+
+            {/* Image Attachment Lightbox Modal */}
+            {previewModalImage && (
+                <div 
+                    className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+                    onClick={() => setPreviewModalImage(null)}
+                >
+                    <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
+                        <button
+                            type="button"
+                            onClick={() => setPreviewModalImage(null)}
+                            className="absolute -top-10 right-0 p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-white transition-colors"
+                            title="Close"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                        <img 
+                            src={previewModalImage} 
+                            alt="Enlarged attachment" 
+                            className="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain border border-slate-700"
+                        />
+                        <div className="mt-3 flex items-center gap-3">
+                            <a 
+                                href={previewModalImage} 
+                                target="_blank" 
+                                rel="noopener noreferrer" 
+                                download
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-colors shadow-md"
+                            >
+                                <Download className="w-4 h-4" />
+                                <span>Download Original</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

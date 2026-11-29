@@ -24,16 +24,59 @@ class LessonCommentController extends Controller
 
     public function store(Request $request, Lesson $lesson): JsonResponse
     {
-        $validated = $request->validate([
-            'content' => ['required', 'string', 'max:2000'],
+        $request->validate([
+            'content' => ['nullable', 'string', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'max:20480', 'mimes:jpeg,png,jpg,gif,webp,svg,bmp,pdf,doc,docx,txt,zip,rar,xls,xlsx,ppt,pptx,csv'],
         ]);
+
+        $content = trim((string)($request->input('content') ?? ''));
+        if (empty($content) && !$request->hasFile('attachment')) {
+            return response()->json([
+                'message' => 'Please provide a comment text or attach a photo/file.',
+            ], 422);
+        }
 
         $user = auth()->user();
 
+        $attachmentUrl = null;
+        $attachmentName = null;
+        $attachmentType = null;
+
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $attachmentName = $file->getClientOriginalName();
+            $extension = strtolower($file->getClientOriginalExtension());
+            $mimeType = $file->getMimeType() ?: 'application/octet-stream';
+
+            $imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'bmp'];
+            if (str_starts_with($mimeType, 'image/') || in_array($extension, $imageExtensions)) {
+                $attachmentType = 'image';
+            } else {
+                $attachmentType = 'file';
+            }
+
+            $path = $file->store('comment_attachments', 'public');
+            $attachmentUrl = asset('storage/' . $path);
+
+            try {
+                $destPath = public_path('storage/' . $path);
+                $destDir = dirname($destPath);
+                if (!file_exists($destDir)) {
+                    @mkdir($destDir, 0755, true);
+                }
+                @copy(storage_path('app/public/' . $path), $destPath);
+            } catch (\Throwable $e) {
+                // Ignore copy failure
+            }
+        }
+
         $comment = $lesson->allComments()->create([
             'user_id' => $user->id,
-            'content' => $validated['content'],
+            'content' => $content,
             'parent_id' => null,
+            'attachment_url' => $attachmentUrl,
+            'attachment_name' => $attachmentName,
+            'attachment_type' => $attachmentType,
         ]);
 
         // Notify assigned teachers of this course
@@ -59,20 +102,63 @@ class LessonCommentController extends Controller
 
     public function reply(Request $request, LessonComment $comment): JsonResponse
     {
-        $validated = $request->validate([
-            'content' => ['required', 'string', 'max:2000'],
+        $request->validate([
+            'content' => ['nullable', 'string', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'max:20480', 'mimes:jpeg,png,jpg,gif,webp,svg,bmp,pdf,doc,docx,txt,zip,rar,xls,xlsx,ppt,pptx,csv'],
         ]);
+
+        $content = trim((string)($request->input('content') ?? ''));
+        if (empty($content) && !$request->hasFile('attachment')) {
+            return response()->json([
+                'message' => 'Please provide reply text or attach a photo/file.',
+            ], 422);
+        }
 
         $user = auth()->user();
 
         // Determine parent id (prevent nesting deeper than 1 level)
         $parentId = $comment->parent_id ?? $comment->id;
 
+        $attachmentUrl = null;
+        $attachmentName = null;
+        $attachmentType = null;
+
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $attachmentName = $file->getClientOriginalName();
+            $extension = strtolower($file->getClientOriginalExtension());
+            $mimeType = $file->getMimeType() ?: 'application/octet-stream';
+
+            $imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'bmp'];
+            if (str_starts_with($mimeType, 'image/') || in_array($extension, $imageExtensions)) {
+                $attachmentType = 'image';
+            } else {
+                $attachmentType = 'file';
+            }
+
+            $path = $file->store('comment_attachments', 'public');
+            $attachmentUrl = asset('storage/' . $path);
+
+            try {
+                $destPath = public_path('storage/' . $path);
+                $destDir = dirname($destPath);
+                if (!file_exists($destDir)) {
+                    @mkdir($destDir, 0755, true);
+                }
+                @copy(storage_path('app/public/' . $path), $destPath);
+            } catch (\Throwable $e) {
+                // Ignore copy failure
+            }
+        }
+
         $reply = LessonComment::create([
             'lesson_id' => $comment->lesson_id,
             'user_id' => $user->id,
             'parent_id' => $parentId,
-            'content' => $validated['content'],
+            'content' => $content,
+            'attachment_url' => $attachmentUrl,
+            'attachment_name' => $attachmentName,
+            'attachment_type' => $attachmentType,
         ]);
 
         // If replied to someone else's comment, send notification

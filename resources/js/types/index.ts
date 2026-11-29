@@ -149,6 +149,9 @@ export interface LessonComment {
     user_id: number;
     parent_id?: number | null;
     content: string;
+    attachment_url?: string | null;
+    attachment_name?: string | null;
+    attachment_type?: 'image' | 'file' | null;
     created_at: string;
     user: {
         id: number;
