@@ -397,7 +397,15 @@ class OrderController extends Controller
             });
         }
 
-        $orders = $query->latest()->paginate($request->integer('per_page', 15));
+        $sort = $request->input('sort', 'latest');
+        if ($sort === 'oldest') {
+            $query->oldest('id');
+        } else {
+            $query->latest('id');
+        }
+
+        $perPage = min(max($request->integer('per_page', 15), 5), 100);
+        $orders = $query->paginate($perPage);
 
         return response()->json($orders);
     }
