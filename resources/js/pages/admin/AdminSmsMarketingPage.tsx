@@ -185,7 +185,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
         if (!message.trim()) return '';
 
         const sample = preview?.sample_recipients?.[0];
-        const sampleName = sample?.name || 'রাহিম আহমেদ (Rahim Ahmed)';
+        const sampleName = sample?.name || 'Rahim Ahmed';
         const samplePhone = sample?.raw_phone || sample?.phone || '01712345678';
         const sampleEmail = sample?.email || 'student@gmail.com';
         const sampleCourse = preview?.course?.title || sample?.course_title || 'Physics 1st Paper';
@@ -228,12 +228,12 @@ export const AdminSmsMarketingPage: React.FC = () => {
     };
 
     const dynamicTags = [
-        { tag: '{name}', label: 'নাম (Name)', desc: 'শিক্ষার্থীর পুরো নাম', example: 'Rahim' },
-        { tag: '{phone}', label: 'মোবাইল নম্বর (Phone)', desc: 'শিক্ষার্থীর ফোন নম্বর', example: '017XXXXXXXX' },
-        { tag: '{course_title}', label: 'কোর্সের নাম (Course)', desc: 'এনরোল্ড কোর্সের নাম', example: 'Physics 1st Paper' },
-        { tag: '{email}', label: 'ইমেইল (Email)', desc: 'শিক্ষার্থীর ইমেইল', example: 'student@gmail.com' },
-        { tag: '{site_name}', label: 'ওয়েবসাইটের নাম (Site)', desc: 'একাডেমির নাম', example: 'Novonex Academy' },
-        { tag: '{date}', label: 'আজকের তারিখ (Date)', desc: 'বর্তমান তারিখ', example: new Date().toLocaleDateString('en-GB') },
+        { tag: '{name}', label: 'Student Name', desc: 'Full name of the student', example: 'Rahim' },
+        { tag: '{phone}', label: 'Mobile Number', desc: 'Student mobile phone number', example: '017XXXXXXXX' },
+        { tag: '{course_title}', label: 'Course Title', desc: 'Enrolled course title', example: 'Physics 1st Paper' },
+        { tag: '{email}', label: 'Email Address', desc: 'Student email address', example: 'student@gmail.com' },
+        { tag: '{site_name}', label: 'Platform Name', desc: 'Academy / Site name', example: 'Novonex Academy' },
+        { tag: '{date}', label: 'Today\'s Date', desc: 'Current date', example: new Date().toLocaleDateString('en-GB') },
     ];
 
     return (
@@ -322,7 +322,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                         <div className="flex items-center justify-between">
                             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                 <span className="w-6 h-6 rounded-full bg-sky-100 text-sky-700 font-black text-xs flex items-center justify-center">1</span>
-                                <span>Select Target Audience (কারা এসএমএস পাবে)</span>
+                                <span>Select Target Audience</span>
                             </h3>
                             {loadingPreview && (
                                 <span className="inline-flex items-center gap-1.5 text-xs text-sky-600 font-semibold">
@@ -335,12 +335,12 @@ export const AdminSmsMarketingPage: React.FC = () => {
                         {/* Audience Type Cards */}
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {[
-                                { id: 'students', label: 'All Students', icon: Users, desc: 'সকল রেজিস্টার্ড শিক্ষার্থী' },
-                                { id: 'course', label: 'Specific Course', icon: BookOpen, desc: 'নির্দিষ্ট কোর্সে এনরোল্ড' },
-                                { id: 'active_students', label: 'Active Enrolled', icon: GraduationCap, desc: 'সক্রিয় কোর্সে যুক্ত' },
-                                { id: 'all', label: 'All Users', icon: UserCheck, desc: 'ওয়েবসাইটের সকল ইউজার' },
-                                { id: 'teachers', label: 'Instructors', icon: UserCheck2, desc: 'সকল শিক্ষক ও ইন্সট্রাক্টর' },
-                                { id: 'custom', label: 'Custom Numbers', icon: PhoneCall, desc: 'নির্দিষ্ট ফোন নম্বর ইনপুট' },
+                                { id: 'students', label: 'All Students', icon: Users, desc: 'All registered students' },
+                                { id: 'course', label: 'Specific Course', icon: BookOpen, desc: 'Enrolled in selected course' },
+                                { id: 'active_students', label: 'Active Enrolled', icon: GraduationCap, desc: 'Active enrolled learners' },
+                                { id: 'all', label: 'All Users', icon: UserCheck, desc: 'All registered platform users' },
+                                { id: 'teachers', label: 'Instructors', icon: UserCheck2, desc: 'Teachers and instructors' },
+                                { id: 'custom', label: 'Custom Numbers', icon: PhoneCall, desc: 'Enter custom phone numbers' },
                             ].map((opt) => {
                                 const Icon = opt.icon;
                                 const isSelected = targetType === opt.id;
@@ -375,7 +375,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                         {targetType === 'course' && (
                             <div className="pt-2 animate-in fade-in space-y-1.5">
                                 <label className="block text-xs font-bold text-slate-800">
-                                    Select Course (কোর্স নির্বাচন করুন):
+                                    Select Course:
                                 </label>
                                 <select
                                     value={selectedCourseId}
@@ -395,7 +395,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                         {targetType === 'custom' && (
                             <div className="pt-2 animate-in fade-in space-y-1.5">
                                 <label className="block text-xs font-bold text-slate-800">
-                                    Mobile Numbers (কমা বা নতুন লাইনে ফোন নম্বর দিন):
+                                    Mobile Numbers (Separated by commas or new lines):
                                 </label>
                                 <textarea
                                     rows={3}
@@ -416,7 +416,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                         <div className="flex items-center justify-between">
                             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                 <span className="w-6 h-6 rounded-full bg-sky-100 text-sky-700 font-black text-xs flex items-center justify-center">2</span>
-                                <span>Compose SMS & Insert Dynamic Tags (এসএমএস লিখুন)</span>
+                                <span>Compose SMS & Insert Dynamic Tags</span>
                             </h3>
                         </div>
 
@@ -424,7 +424,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                         <div>
                             <input
                                 type="text"
-                                placeholder="Campaign Title (ঐচ্ছিক নাম, e.g. Physics 1st Paper Live Class Notice)"
+                                placeholder="Campaign Title (Optional, e.g. Physics 1st Paper Live Class Notice)"
                                 value={campaignTitle}
                                 onChange={(e) => setCampaignTitle(e.target.value)}
                                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-sky-500 focus:bg-white"
@@ -436,7 +436,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                             <div className="flex items-center justify-between">
                                 <span className="text-[11px] font-bold text-sky-950 flex items-center gap-1">
                                     <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                                    <span>Available Dynamic Tags (ক্লিক করলেই মেসেজে যুক্ত হবে):</span>
+                                    <span>Available Dynamic Tags (Click to insert into message):</span>
                                 </span>
                                 {copiedTag && (
                                     <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
@@ -481,7 +481,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
                                     isUnicode ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-700'
                                 }`}>
-                                    {isUnicode ? 'Unicode (বাংলা / ইমোজি)' : 'GSM / ASCII (English)'}
+                                    {isUnicode ? 'Unicode (Non-ASCII / Emoji)' : 'GSM / ASCII (Standard English)'}
                                 </span>
                                 <span className="text-slate-600 font-medium">
                                     Characters: <strong className="text-slate-900">{charCount}</strong>
@@ -502,7 +502,7 @@ export const AdminSmsMarketingPage: React.FC = () => {
                                 <div className="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-2">
                                     <span className="flex items-center gap-1.5 font-bold text-sky-400">
                                         <Smartphone className="w-3.5 h-3.5" />
-                                        <span>Live Recipient SMS Preview (শিক্ষার্থীর ফোনে যেভাবে পৌঁছাবে):</span>
+                                        <span>Live Recipient SMS Preview:</span>
                                     </span>
                                     <span className="text-[10px] text-slate-500 font-mono">
                                         {preview?.sample_recipients?.[0]?.name ? `Sample: ${preview.sample_recipients[0].name}` : 'Sample Student'}
@@ -557,11 +557,11 @@ export const AdminSmsMarketingPage: React.FC = () => {
                             <div className="text-xs">
                                 <span className="text-slate-400 block text-[10px] uppercase font-semibold">Target Audience</span>
                                 <span className="font-bold text-slate-800 capitalize">
-                                    {targetType === 'students' && 'All Registered Students (সকল শিক্ষার্থী)'}
+                                    {targetType === 'students' && 'All Registered Students'}
                                     {targetType === 'course' && 'Specific Course Enrolled Students'}
-                                    {targetType === 'active_students' && 'Enrolled Active Students (সক্রিয় শিক্ষার্থী)'}
-                                    {targetType === 'all' && 'All Registered Users (সকল ইউজার)'}
-                                    {targetType === 'teachers' && 'Instructors & Staff (শিক্ষক)'}
+                                    {targetType === 'active_students' && 'Enrolled Active Students'}
+                                    {targetType === 'all' && 'All Registered Platform Users'}
+                                    {targetType === 'teachers' && 'Instructors & Staff'}
                                     {targetType === 'custom' && 'Custom Mobile Numbers'}
                                 </span>
                             </div>
@@ -621,28 +621,28 @@ export const AdminSmsMarketingPage: React.FC = () => {
                     <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                            <span>Pre-built Templates (তৈরি টেমপ্লেট)</span>
+                            <span>Pre-built Templates</span>
                         </h4>
                         <div className="space-y-2">
                             {[
                                 {
-                                    title: 'Live Class Notice (লাইভ ক্লাস নোটিশ)',
+                                    title: 'Live Class Notice',
                                     text: 'Dear {name}, your live lecture for {course_title} will begin tonight at 8:00 PM. Please join on time. - {site_name}'
                                 },
                                 {
-                                    title: 'Exam / Quiz Alert (পরীক্ষার নোটিশ)',
+                                    title: 'Exam / Quiz Alert',
                                     text: 'Hello {name}, your scheduled exam for {course_title} is now active. Please log in to complete it. - {site_name}'
                                 },
                                 {
-                                    title: 'Course Welcome (এনরোলমেন্ট শুভেচ্ছা)',
+                                    title: 'Course Welcome',
                                     text: 'Welcome {name}! Your enrollment in {course_title} has been confirmed. Happy learning! - {site_name}'
                                 },
                                 {
-                                    title: 'Discount Offer (অফার বিজ্ঞপ্তি)',
+                                    title: 'Special Offer & Discount',
                                     text: 'Dear {name}, special discount offer is live on all courses at {site_name}! Visit today to enroll.'
                                 },
                                 {
-                                    title: 'Urgent Reschedule Notice (জরুরি বিজ্ঞপ্তি)',
+                                    title: 'Class Reschedule Notice',
                                     text: 'Important Notice: Today\'s class for {course_title} has been rescheduled. We will inform you soon. - {site_name}'
                                 },
                             ].map((tpl, i) => (

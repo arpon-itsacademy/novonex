@@ -673,8 +673,8 @@ export const HomePage: React.FC = () => {
                             {(() => {
                                 const activeCat = categories.find((c) => c.slug === activeCategory);
                                 return activeCat
-                                    ? (language === 'bn' ? `${activeCat.name}-এর সকল কোর্স দেখুন` : `Browse All ${activeCat.name} Courses`)
-                                    : (language === 'bn' ? 'সকল কোর্স দেখুন' : 'Browse All Courses');
+                                    ? `Browse All ${activeCat.name} Courses`
+                                    : 'Browse All Courses';
                             })()}
                         </span>
                         <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1.5 transition-transform" />

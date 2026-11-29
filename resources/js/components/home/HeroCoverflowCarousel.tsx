@@ -30,55 +30,55 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
             id: 'ssc_27',
             tag: "FOR SSC'27",
             tagBg: 'bg-amber-400 text-slate-950',
-            title: 'SSC মাস্টার কোর্স',
+            title: 'SSC Master Course',
             titleHighlight: "FOR SSC'27",
-            subtitle: '১ কোর্সেই SSC এর শতভাগ প্রস্তুতি',
+            subtitle: '100% Comprehensive SSC Preparation in 1 Course',
             bgGradient: 'from-rose-950 via-red-900 to-[#120406]',
-            badgeText: 'সম্পূর্ণ সিলেবাস + রিভিশন + মডেল টেস্ট',
+            badgeText: 'Full Syllabus + Revision + Model Tests',
             link: courses.find(c => c.slug?.includes('ssc') || c.title?.toLowerCase().includes('ssc')) 
                 ? `/courses/${courses.find(c => c.slug?.includes('ssc') || c.title?.toLowerCase().includes('ssc'))?.slug}` 
                 : '/courses',
             instructors: [
-                { name: 'রাকিব আহমেদ', subject: 'পদার্থবিজ্ঞান', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face' },
-                { name: 'সাকিব হাসান', subject: 'রসায়ন', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face' },
-                { name: 'তানভীর আহমেদ', subject: 'উচ্চতর গণিত', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face' },
-                { name: 'আবির হোসেন', subject: 'জীববিজ্ঞান', avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Rakib Ahmed', subject: 'Physics', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Sakib Hasan', subject: 'Chemistry', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Tanvir Ahmed', subject: 'Higher Math', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Abir Hossain', subject: 'Biology', avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150&h=150&fit=crop&crop=face' },
             ]
         },
         {
             id: 'hsc_26',
             tag: "FOR HSC'26",
             tagBg: 'bg-emerald-400 text-slate-950',
-            title: 'HSC পূর্ণাঙ্গ প্রস্তুতি',
+            title: 'HSC Complete Preparation',
             titleHighlight: "HSC 2026",
-            subtitle: 'বোর্ড পরীক্ষা ও এডমিশন ফাউন্ডেশন কোর্স',
+            subtitle: 'Board Exam & University Admission Foundation',
             bgGradient: 'from-emerald-950 via-teal-900 to-[#031512]',
-            badgeText: 'লাইভ ক্লাস + লেকচার শিট + ডাউট সলভ',
+            badgeText: 'Live Classes + Lecture Sheets + Doubt Solving',
             link: courses.find(c => c.slug?.includes('hsc') || c.title?.toLowerCase().includes('hsc')) 
                 ? `/courses/${courses.find(c => c.slug?.includes('hsc') || c.title?.toLowerCase().includes('hsc'))?.slug}` 
                 : '/courses',
             instructors: [
-                { name: 'ড. জামিলুর রেজা', subject: 'উচ্চতর পদার্থবিজ্ঞান', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=face' },
-                { name: 'মাহমুদুল হাসান', subject: 'জৈব রসায়ন', avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&h=150&fit=crop&crop=face' },
-                { name: 'ফারহান চৌধুরী', subject: 'ক্যালকুলাস ও বীজগণিত', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face' }
+                { name: 'Dr. Jamilur Reza', subject: 'Advanced Physics', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Mahmudul Hasan', subject: 'Organic Chemistry', avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Farhan Chowdhury', subject: 'Calculus & Algebra', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face' }
             ]
         },
         {
             id: 'admission_varsity',
             tag: 'VARSITY + GST',
             tagBg: 'bg-sky-400 text-slate-950',
-            title: 'ভার্সিটি ‘ক’ ইউনিট ক্র্যাশ কোর্স',
+            title: "Varsity 'A' Unit Crash Course",
             titleHighlight: 'ADMISSION',
-            subtitle: 'DU, RU, JU ও GST এর জন্য পূর্ণাঙ্গ অনলাইন প্রোগ্রাম',
+            subtitle: 'Complete Online Program for DU, RU, JU & GST',
             bgGradient: 'from-sky-950 via-indigo-900 to-[#070b19]',
-            badgeText: 'প্রশ্নব্যাংক সমাধান + স্পেশাল প্র্যাকটিস এক্সাম',
+            badgeText: 'Question Bank Solutions + Practice Exams',
             link: courses.find(c => c.slug?.includes('admission') || c.title?.toLowerCase().includes('admission')) 
                 ? `/courses/${courses.find(c => c.slug?.includes('admission') || c.title?.toLowerCase().includes('admission'))?.slug}` 
                 : '/courses',
             instructors: [
-                { name: 'আরিফুল ইসলাম', subject: 'ম্যাথ স্পেশালিস্ট', avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&h=150&fit=crop&crop=face' },
-                { name: 'সাদিয়া তাসনিম', subject: 'মেডিকেল বায়োলজি', avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop&crop=face' },
-                { name: 'তাহমিদ আলম', subject: 'ফিজিক্স কনসেপ্ট', avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150&h=150&fit=crop&crop=face' }
+                { name: 'Ariful Islam', subject: 'Math Specialist', avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Sadia Tasnim', subject: 'Medical Biology', avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop&crop=face' },
+                { name: 'Tahmid Alam', subject: 'Physics Concepts', avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150&h=150&fit=crop&crop=face' }
             ]
         }
     ];
@@ -91,12 +91,12 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                 tag: c.category?.name || 'FEATURED BATCH',
                 tagBg: idx % 3 === 0 ? 'bg-amber-400 text-slate-950' : idx % 3 === 1 ? 'bg-emerald-400 text-slate-950' : 'bg-sky-400 text-slate-950',
                 title: c.title,
-                subtitle: c.short_description || 'সম্পূর্ণ সিলেবাস কভারেজ ও শতভাগ প্রস্তুতি',
+                subtitle: c.short_description || 'Comprehensive syllabus coverage & 100% preparation',
                 thumbnailUrl: c.thumbnail,
                 link: `/courses/${c.slug}`,
                 bgGradient: idx % 3 === 0 ? 'from-rose-950 via-red-900 to-[#120406]' : idx % 3 === 1 ? 'from-emerald-950 via-teal-900 to-[#031512]' : 'from-sky-950 via-indigo-900 to-[#070b19]',
-                badgeText: c.sale_price ? `${formatBDT(c.sale_price)} • এনরোলমেন্ট চলছে` : 'এনরোলমেন্ট চলছে',
-                instructors: c.instructor ? [{ name: c.instructor.name, subject: c.category?.name || 'মেন্টর', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face' }] : defaultSlides[idx % defaultSlides.length].instructors
+                badgeText: c.sale_price ? `${formatBDT(c.sale_price)} • Enrollment Open` : 'Enrollment Open',
+                instructors: c.instructor ? [{ name: c.instructor.name, subject: c.category?.name || 'Mentor', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face' }] : defaultSlides[idx % defaultSlides.length].instructors
             })),
             ...defaultSlides.slice(0, Math.max(0, 3 - courses.length))
         ]
@@ -141,7 +141,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
     };
 
     return (
-        <section className="relative pt-6 pb-14 overflow-hidden bg-[#07080c] text-white">
+        <section className="relative pt-6 pb-14 overflow-hidden bg-slate-50 dark:bg-[#07080c] text-slate-900 dark:text-white transition-colors duration-200">
             {/* Ambient Background Glow */}
             <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-red-600/10 blur-[140px] rounded-full pointer-events-none" />
 
@@ -153,7 +153,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                         href="https://play.google.com/store"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-3 px-6 py-2 rounded-full bg-white text-slate-950 shadow-[0_4px_25px_rgba(255,255,255,0.18)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer group"
+                        className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-white text-slate-950 border border-slate-200 dark:border-white/10 shadow-[0_4px_25px_rgba(0,0,0,0.08)] dark:shadow-[0_4px_25px_rgba(255,255,255,0.18)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer group"
                     >
                         {/* Google Play Triangle Logo */}
                         <div className="w-5 h-5 flex items-center justify-center shrink-0">
@@ -169,7 +169,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                                 NOVONEX CLASSROOM APP
                             </span>
                             <span className="text-xs sm:text-sm font-black text-slate-900 leading-tight">
-                                অ্যান্ড্রয়েড অ্যাপ ডাউনলোড
+                                Download Android App
                             </span>
                         </div>
                     </a>
@@ -184,7 +184,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                     {/* Navigation Arrows */}
                     <button
                         onClick={handlePrev}
-                        className="absolute left-2 sm:left-4 md:left-8 z-40 w-11 h-11 rounded-full bg-black/60 hover:bg-white text-white hover:text-black border border-white/20 hover:border-white flex items-center justify-center transition-all duration-300 backdrop-blur-md shadow-2xl hover:scale-110 active:scale-95 cursor-pointer"
+                        className="absolute left-2 sm:left-4 md:left-8 z-40 w-11 h-11 rounded-full bg-white text-slate-900 border border-slate-200 hover:bg-slate-900 hover:text-white dark:bg-black/60 dark:text-white dark:border-white/20 dark:hover:bg-white dark:hover:text-black flex items-center justify-center transition-all duration-300 backdrop-blur-md shadow-2xl hover:scale-110 active:scale-95 cursor-pointer"
                         aria-label="Previous Slide"
                     >
                         <ChevronLeft className="w-6 h-6" />
@@ -192,7 +192,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
 
                     <button
                         onClick={handleNext}
-                        className="absolute right-2 sm:right-4 md:right-8 z-40 w-11 h-11 rounded-full bg-black/60 hover:bg-white text-white hover:text-black border border-white/20 hover:border-white flex items-center justify-center transition-all duration-300 backdrop-blur-md shadow-2xl hover:scale-110 active:scale-95 cursor-pointer"
+                        className="absolute right-2 sm:right-4 md:right-8 z-40 w-11 h-11 rounded-full bg-white text-slate-900 border border-slate-200 hover:bg-slate-900 hover:text-white dark:bg-black/60 dark:text-white dark:border-white/20 dark:hover:bg-white dark:hover:text-black flex items-center justify-center transition-all duration-300 backdrop-blur-md shadow-2xl hover:scale-110 active:scale-95 cursor-pointer"
                         aria-label="Next Slide"
                     >
                         <ChevronRight className="w-6 h-6" />
@@ -208,7 +208,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                                 <div
                                     key={slide.id}
                                     onClick={() => !isCenter && setCurrentIndex(idx)}
-                                    className={`absolute transition-all duration-500 ease-out w-[88%] sm:w-[78%] md:w-[72%] max-w-3xl h-[260px] sm:h-[340px] md:h-[390px] rounded-3xl overflow-hidden border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.8)] ${posClass}`}
+                                    className={`absolute transition-all duration-500 ease-out w-[88%] sm:w-[78%] md:w-[72%] max-w-3xl h-[260px] sm:h-[340px] md:h-[390px] rounded-3xl overflow-hidden border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.5)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.8)] ${posClass}`}
                                 >
                                     {/* Slide Content */}
                                     <div className={`w-full h-full bg-gradient-to-br ${slide.bgGradient} p-5 sm:p-8 flex flex-col justify-between relative overflow-hidden select-none`}>
@@ -237,7 +237,7 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                                             </div>
                                         </div>
 
-                                        {/* Bottom Instructors Row (Matching the 5-7 instructor faces in screenshot) */}
+                                        {/* Bottom Instructors Row */}
                                         <div className="relative z-10 pt-4 flex flex-col items-center">
                                             {slide.instructors && slide.instructors.length > 0 && (
                                                 <div className="flex items-center justify-center -space-x-3 sm:-space-x-4 mb-3 overflow-hidden py-1">
@@ -261,9 +261,9 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                                             {isCenter && (
                                                 <Link
                                                     to={slide.link}
-                                                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white hover:bg-slate-200 text-slate-950 font-black text-xs sm:text-sm shadow-xl hover:scale-105 active:scale-95 transition-all duration-200"
+                                                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm shadow-xl hover:scale-105 active:scale-95 transition-all duration-200"
                                                 >
-                                                    <span>কোর্সটি দেখুন</span>
+                                                    <span>Explore Course</span>
                                                     <ArrowRight className="w-4 h-4" />
                                                 </Link>
                                             )}
@@ -283,8 +283,8 @@ export const HeroCoverflowCarousel: React.FC<HeroCoverflowCarouselProps> = ({ co
                             onClick={() => setCurrentIndex(dotIdx)}
                             className={`h-2 rounded-full transition-all duration-300 ${
                                 dotIdx === currentIndex
-                                    ? 'w-8 bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]'
-                                    : 'w-2 bg-white/20 hover:bg-white/40'
+                                    ? 'w-8 bg-slate-900 dark:bg-white shadow-md'
+                                    : 'w-2 bg-slate-300 dark:bg-white/20 hover:bg-slate-400 dark:hover:bg-white/40'
                             }`}
                             aria-label={`Go to slide ${dotIdx + 1}`}
                         />

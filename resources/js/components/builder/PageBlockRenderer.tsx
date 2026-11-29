@@ -267,13 +267,13 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                             type="button"
                             onClick={() => handleTabClick(tab)}
                             className={`px-5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected
-                                ? 'bg-white text-slate-950 shadow-lg shadow-white/20 font-black'
-                                : 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 border border-white/10'
+                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-md font-black'
+                                : 'bg-slate-100 text-slate-700 hover:text-slate-950 hover:bg-slate-200 border border-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/10'
                                 }`}
                         >
                             <span>{tab.label}</span>
                             {tab.type === 'html' && (
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${isSelected ? 'bg-black/20 text-black' : 'bg-amber-400/20 text-amber-300'
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${isSelected ? 'bg-black/20 text-black dark:bg-black/20 dark:text-black' : 'bg-amber-400/20 text-amber-600 dark:text-amber-300'
                                     }`}>
                                     HTML
                                 </span>
@@ -299,13 +299,13 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                 handleTabClick(customTab);
                             }}
                             className={`px-5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${isSelected
-                                ? 'bg-white text-slate-950 shadow-lg shadow-white/20 font-black'
-                                : 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 border border-white/10'
+                                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-md font-black'
+                                : 'bg-slate-100 text-slate-700 hover:text-slate-950 hover:bg-slate-200 border border-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 dark:border-white/10'
                                 }`}
                         >
                             <span>{cat.name}</span>
                             {cat.courses_count !== undefined && cat.courses_count > 0 && (
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-black/20 text-black' : 'bg-white/10 text-slate-400'
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-white dark:bg-black/20 dark:text-black' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400'
                                     }`}>
                                     {cat.courses_count}
                                 </span>
@@ -317,7 +317,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
 
             {/* TAB CONTENT: EITHER CUSTOM HTML WIDGET OR COURSES GRID */}
             {activeTab?.type === 'html' ? (
-                <div className="bg-[#0d0f17] rounded-3xl border border-white/10 p-6 sm:p-8 shadow-xl">
+                <div className="bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200 dark:border-white/10 p-6 sm:p-8 shadow-xl text-slate-900 dark:text-white">
                     {activeTab.cssContent && (
                         <style>{activeTab.cssContent}</style>
                     )}
@@ -333,16 +333,16 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                     {loading ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                             {[1, 2, 3].map((n) => (
-                                <div key={n} className="bg-[#0d0f17] rounded-3xl border border-white/10 p-4 animate-pulse space-y-4">
-                                    <div className="h-48 bg-white/5 rounded-2xl" />
-                                    <div className="h-6 bg-white/5 rounded w-3/4" />
-                                    <div className="h-4 bg-white/5 rounded w-1/2" />
+                                <div key={n} className="bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200 dark:border-white/10 p-4 animate-pulse space-y-4">
+                                    <div className="h-48 bg-slate-100 dark:bg-white/5 rounded-2xl" />
+                                    <div className="h-6 bg-slate-100 dark:bg-white/5 rounded w-3/4" />
+                                    <div className="h-4 bg-slate-100 dark:bg-white/5 rounded w-1/2" />
                                 </div>
                             ))}
                         </div>
                     ) : courses.length === 0 ? (
-                        <div className="text-center py-12 bg-[#0d0f17] rounded-3xl border border-white/10 text-slate-400 space-y-2">
-                            <BookOpen className="w-10 h-10 text-slate-500 mx-auto" />
+                        <div className="text-center py-12 bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 space-y-2">
+                            <BookOpen className="w-10 h-10 text-slate-400 dark:text-slate-500 mx-auto" />
                             <p className="font-semibold">{t.courses.emptyCourses}</p>
                         </div>
                     ) : (
@@ -352,7 +352,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                 return (
                                     <div
                                         key={course.id}
-                                        className="group bg-[#0d0f17] rounded-3xl border border-white/10 shadow-lg hover:shadow-2xl hover:border-white/25 transition-all flex flex-col overflow-hidden relative"
+                                        className="group bg-white dark:bg-[#0d0f17] rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-sm hover:shadow-2xl hover:border-slate-300 dark:hover:border-white/25 transition-all flex flex-col overflow-hidden relative text-slate-900 dark:text-white"
                                     >
                                         {/* Thumbnail Header */}
                                         <Link to={`/courses/${course.slug}`} className="block relative aspect-video bg-slate-900 overflow-hidden cursor-pointer group/thumb">
@@ -475,9 +475,9 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                 <div className="grid grid-cols-2 gap-2 pt-1">
                                                     <Link
                                                         to={`/courses/${course.slug}`}
-                                                        className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs text-white text-center transition-all cursor-pointer flex items-center justify-center border border-white/10"
+                                                        className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 dark:bg-white/10 dark:hover:bg-white/15 dark:text-white dark:border-white/10 font-bold text-xs text-center transition-all cursor-pointer flex items-center justify-center"
                                                     >
-                                                        বিস্তারিত দেখুন
+                                                        View Details
                                                     </Link>
                                                     {(course as any).is_enrolled ? (
                                                         <Link
@@ -498,7 +498,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                                                             }`}
                                                         >
                                                             <ShoppingCart className="w-3.5 h-3.5" />
-                                                            <span>{isInCart(course.id) ? 'কার্টে যুক্ত' : 'কোর্সটি কিনুন'}</span>
+                                                            <span>{isInCart(course.id) ? 'In Cart' : 'Enroll Now'}</span>
                                                         </button>
                                                     )}
                                                 </div>
@@ -526,8 +526,8 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                         <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200" />
                         <span>
                             {activeTabItem?.type === 'category' && activeTabItem?.categorySlug && activeTabItem?.categorySlug !== 'all'
-                                ? (language === 'bn' ? `${activeTabItem.label}-এর সকল কোর্স দেখুন` : `Browse All ${activeTabItem.label} Courses`)
-                                : (language === 'bn' ? 'সকল কোর্স দেখুন' : 'Browse All Courses')}
+                                ? `Browse All ${activeTabItem.label} Courses`
+                                : 'Browse All Courses'}
                         </span>
                         <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1.5 transition-transform" />
                     </Link>
