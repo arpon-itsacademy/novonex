@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { SmsSetting, SmsCampaign } from '../../types';
 import {
@@ -8,7 +7,6 @@ import {
     BookOpen,
     UserCheck,
     PhoneCall,
-    Sliders,
     MessageSquareText,
     CheckCircle2,
     AlertCircle,
@@ -240,28 +238,6 @@ export const AdminSmsMarketingPage: React.FC = () => {
 
     return (
         <div className="max-w-6xl mx-auto space-y-6 pb-16">
-
-            {/* Top Navigation Tabs */}
-            <div className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center gap-2">
-                <Link
-                    to="/admin/sms"
-                    className="flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center gap-2 transition"
-                >
-                    <Sliders className="w-4 h-4 text-slate-500" />
-                    <span>SMS Configuration</span>
-                </Link>
-                <div className="flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 text-white shadow-sm flex items-center justify-center gap-2">
-                    <Send className="w-4 h-4 text-white" />
-                    <span>SMS Marketing & Broadcast</span>
-                </div>
-                <Link
-                    to="/admin/sms/auto-push"
-                    className="flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center gap-2 transition"
-                >
-                    <Smartphone className="w-4 h-4 text-slate-500" />
-                    <span>Auto SMS Push</span>
-                </Link>
-            </div>
 
             {/* Header & Gateway Banner */}
             <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-2xs">
