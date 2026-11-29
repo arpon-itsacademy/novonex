@@ -26,8 +26,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         try {
-            if (file_exists(base_path('bootstrap/cache/routes-v7.php'))) {
-                @unlink(base_path('bootstrap/cache/routes-v7.php'));
+            foreach (glob(base_path('bootstrap/cache/routes*.php')) ?: [] as $routeCacheFile) {
+                @unlink($routeCacheFile);
             }
             if (! \Illuminate\Support\Facades\Schema::hasTable('course_purchase_sms_settings') || 
                 ! \Illuminate\Support\Facades\Schema::hasTable('course_bundles') ||
