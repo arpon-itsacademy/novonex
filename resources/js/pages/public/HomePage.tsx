@@ -805,6 +805,29 @@ export const HomePage: React.FC = () => {
                         ))}
                     </div>
                 )}
+
+                {/* Browse All Courses Button */}
+                <div className="mt-10 sm:mt-12 flex justify-center">
+                    <Link
+                        to={
+                            activeCategory !== 'all'
+                                ? `/courses?category=${encodeURIComponent(activeCategory)}`
+                                : '/courses'
+                        }
+                        className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 text-white font-black text-sm sm:text-base shadow-lg shadow-sky-600/25 hover:shadow-xl hover:shadow-sky-600/35 transition-all duration-300 cursor-pointer group"
+                    >
+                        <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200" />
+                        <span>
+                            {(() => {
+                                const activeCat = categories.find((c) => c.slug === activeCategory);
+                                return activeCat
+                                    ? (language === 'bn' ? `${activeCat.name}-এর সকল কোর্স দেখুন` : `Browse All ${activeCat.name} Courses`)
+                                    : (language === 'bn' ? 'সকল কোর্স দেখুন' : 'Browse All Courses');
+                            })()}
+                        </span>
+                        <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1.5 transition-transform" />
+                    </Link>
+                </div>
             </section>
 
             {/* 4. COURSE BUNDLES SHOWCASE SECTION (Special High-Converting Bundles) */}

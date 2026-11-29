@@ -303,6 +303,12 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
     }));
 
     const [activeTabId, setActiveTabId] = useState<string>(configuredTabs[0]?.id || 'tab_all');
+    const [activeTabItem, setActiveTabItem] = useState<CourseTabItem>(() => configuredTabs[0] || {
+        id: 'tab_all',
+        label: allTabLabel,
+        type: 'category',
+        categorySlug: 'all',
+    });
     const [courses, setCourses] = useState<Course[]>([]);
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
@@ -344,6 +350,7 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
     // When tab changes, if it is a category tab, fetch courses for that category
     const handleTabClick = async (tab: CourseTabItem) => {
         setActiveTabId(tab.id);
+        setActiveTabItem(tab);
         if (tab.type === 'category') {
             setLoading(true);
             try {
@@ -638,6 +645,28 @@ const CourseTabsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ 
                             })}
                         </div>
                     )}
+                </div>
+            )}
+
+            {/* Bottom Button to browse all courses or category courses */}
+            {activeTab?.type !== 'html' && (
+                <div className="mt-10 sm:mt-12 flex justify-center">
+                    <Link
+                        to={
+                            activeTabItem?.type === 'category' && activeTabItem?.categorySlug && activeTabItem?.categorySlug !== 'all'
+                                ? `/courses?category=${encodeURIComponent(activeTabItem.categorySlug)}`
+                                : (s.viewAllLink || '/courses')
+                        }
+                        className="inline-flex items-center justify-center gap-2.5 px-8 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 text-white font-black text-sm sm:text-base shadow-lg shadow-sky-600/25 hover:shadow-xl hover:shadow-sky-600/35 transition-all duration-300 cursor-pointer group"
+                    >
+                        <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200" />
+                        <span>
+                            {activeTabItem?.type === 'category' && activeTabItem?.categorySlug && activeTabItem?.categorySlug !== 'all'
+                                ? (language === 'bn' ? `${activeTabItem.label}-এর সকল কোর্স দেখুন` : `Browse All ${activeTabItem.label} Courses`)
+                                : (language === 'bn' ? 'সকল কোর্স দেখুন' : 'Browse All Courses')}
+                        </span>
+                        <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1.5 transition-transform" />
+                    </Link>
                 </div>
             )}
         </section>
