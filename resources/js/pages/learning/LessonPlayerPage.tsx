@@ -27,7 +27,8 @@ import {
     Star,
     Edit3,
     Gem,
-    FileText
+    FileText,
+    Trash2
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -61,6 +62,18 @@ export const LessonPlayerPage: React.FC = () => {
 
     // Lightbox modal for full-size image attachment preview
     const [previewModalImage, setPreviewModalImage] = useState<string | null>(null);
+
+    // Edit Comment / Reply State
+    const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+    const [editCommentText, setEditCommentText] = useState<string>('');
+    const [editCommentAttachment, setEditCommentAttachment] = useState<File | null>(null);
+    const [editCommentAttachmentPreview, setEditCommentAttachmentPreview] = useState<string | null>(null);
+    const [editCommentExistingAttachmentUrl, setEditCommentExistingAttachmentUrl] = useState<string | null>(null);
+    const [editCommentExistingAttachmentName, setEditCommentExistingAttachmentName] = useState<string | null>(null);
+    const [editCommentExistingAttachmentType, setEditCommentExistingAttachmentType] = useState<string | null>(null);
+    const [editCommentRemoveExistingAttachment, setEditCommentRemoveExistingAttachment] = useState<boolean>(false);
+    const editFileInputRef = React.useRef<HTMLInputElement | null>(null);
+    const [submittingEdit, setSubmittingEdit] = useState<boolean>(false);
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -384,6 +397,126 @@ export const LessonPlayerPage: React.FC = () => {
             alert(err.response?.data?.message || 'Failed to submit reply.');
         } finally {
             setSubmittingReply(prev => ({ ...prev, [commentId]: false }));
+        }
+    };
+
+    const handleStartEdit = (targetComment: LessonComment) => {
+        setEditingCommentId(targetComment.id);
+        setEditCommentText(targetComment.content || '');
+        setEditCommentAttachment(null);
+        setEditCommentAttachmentPreview(null);
+        setEditCommentExistingAttachmentUrl(targetComment.attachment_url || null);
+        setEditCommentExistingAttachmentName(targetComment.attachment_name || null);
+        setEditCommentExistingAttachmentType(targetComment.attachment_type || null);
+        setEditCommentRemoveExistingAttachment(false);
+    };
+
+    const handleCancelEdit = () => {
+        setEditingCommentId(null);
+        setEditCommentText('');
+        setEditCommentAttachment(null);
+        setEditCommentAttachmentPreview(null);
+        setEditCommentExistingAttachmentUrl(null);
+        setEditCommentExistingAttachmentName(null);
+        setEditCommentExistingAttachmentType(null);
+        setEditCommentRemoveExistingAttachment(false);
+    };
+
+    const handleEditFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (file.size > 20 * 1024 * 1024) {
+            alert('File size must be under 20MB');
+            return;
+        }
+
+        setEditCommentAttachment(file);
+        setEditCommentRemoveExistingAttachment(true);
+        if (file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = () => setEditCommentAttachmentPreview(reader.result as string);
+            reader.readAsDataURL(file);
+        } else {
+            setEditCommentAttachmentPreview(null);
+        }
+    };
+
+    const handleRemoveEditNewFile = () => {
+        setEditCommentAttachment(null);
+        setEditCommentAttachmentPreview(null);
+        if (editFileInputRef.current) {
+            editFileInputRef.current.value = '';
+        }
+    };
+
+    const handleSaveEdit = async (commentId: number, isReply: boolean, parentId?: number | null) => {
+        const hasExistingAttachment = !editCommentRemoveExistingAttachment && !!editCommentExistingAttachmentUrl;
+        if (!editCommentText.trim() && !editCommentAttachment && !hasExistingAttachment) {
+            alert('Comment cannot be completely empty.');
+            return;
+        }
+
+        setSubmittingEdit(true);
+        try {
+            const formData = new FormData();
+            formData.append('content', editCommentText.trim());
+            if (editCommentRemoveExistingAttachment) {
+                formData.append('remove_attachment', 'true');
+            }
+            if (editCommentAttachment) {
+                formData.append('attachment', editCommentAttachment);
+            }
+
+            const { data } = await apiClient.post(`/learning/comments/${commentId}`, formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+
+            if (isReply && parentId) {
+                setComments(prev => prev.map(c => {
+                    if (c.id === parentId) {
+                        return {
+                            ...c,
+                            replies: (c.replies || []).map(r => r.id === commentId ? { ...r, ...data.comment } : r)
+                        };
+                    }
+                    return c;
+                }));
+            } else {
+                setComments(prev => prev.map(c => c.id === commentId ? { ...c, ...data.comment } : c));
+            }
+
+            handleCancelEdit();
+        } catch (err: any) {
+            alert(err.response?.data?.message || 'Failed to update comment.');
+        } finally {
+            setSubmittingEdit(false);
+        }
+    };
+
+    const handleDeleteComment = async (commentId: number, isReply: boolean, parentId?: number | null) => {
+        const confirmMsg = isReply 
+            ? 'Are you sure you want to delete this reply?' 
+            : 'Are you sure you want to delete this question? Any replies under it will also be deleted.';
+        if (!window.confirm(confirmMsg)) return;
+
+        try {
+            await apiClient.delete(`/learning/comments/${commentId}`);
+            if (isReply && parentId) {
+                setComments(prev => prev.map(c => {
+                    if (c.id === parentId) {
+                        return {
+                            ...c,
+                            replies: (c.replies || []).filter(r => r.id !== commentId)
+                        };
+                    }
+                    return c;
+                }));
+            } else {
+                setComments(prev => prev.filter(c => c.id !== commentId));
+            }
+        } catch (err: any) {
+            alert(err.response?.data?.message || 'Failed to delete comment.');
         }
     };
 
@@ -989,58 +1122,186 @@ export const LessonPlayerPage: React.FC = () => {
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <span className="text-[10px] text-slate-500">
-                                                    {new Date(comment.created_at).toLocaleDateString('en-US')}
-                                                </span>
-                                            </div>
-
-                                            {comment.content && (
-                                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed pl-10 whitespace-pre-wrap">
-                                                    {comment.content}
-                                                </p>
-                                            )}
-
-                                            {/* Comment Attachment */}
-                                            {comment.attachment_url && (
-                                                <div className="pl-10">
-                                                    {comment.attachment_type === 'image' ? (
-                                                        <div 
-                                                            onClick={() => setPreviewModalImage(comment.attachment_url!)}
-                                                            className="inline-block relative group cursor-pointer overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950 max-w-xs transition-all hover:border-sky-500 shadow-md"
-                                                        >
-                                                            <img 
-                                                                src={comment.attachment_url} 
-                                                                alt={comment.attachment_name || 'Attached image'} 
-                                                                className="max-h-56 max-w-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                                                loading="lazy"
-                                                            />
-                                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-white text-xs font-semibold transition-opacity">
-                                                                <Eye className="w-4 h-4" />
-                                                                <span>View Full Image</span>
-                                                            </div>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-[10px] text-slate-500">
+                                                        {new Date(comment.created_at).toLocaleDateString('en-US')}
+                                                    </span>
+                                                    {(user && (user.id === comment.user_id || user.role === 'admin')) && (
+                                                        <div className="flex items-center gap-1 bg-slate-800/80 rounded-lg p-0.5 border border-slate-700/60">
+                                                            <button
+                                                                onClick={() => handleStartEdit(comment)}
+                                                                className="p-1 rounded text-slate-400 hover:text-sky-400 hover:bg-slate-700/60 transition-colors"
+                                                                title="Edit Question"
+                                                            >
+                                                                <Edit3 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDeleteComment(comment.id, false)}
+                                                                className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-700/60 transition-colors"
+                                                                title="Delete Question"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                            </button>
                                                         </div>
-                                                    ) : (
-                                                        <a
-                                                            href={comment.attachment_url}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            download={comment.attachment_name || true}
-                                                            className="inline-flex items-center gap-2.5 px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs text-sky-400 hover:text-sky-300 transition-colors group"
-                                                        >
-                                                            <div className="w-7 h-7 rounded-lg bg-sky-950 border border-sky-800/60 flex items-center justify-center text-sky-400 group-hover:scale-105 transition-transform">
-                                                                <FileText className="w-4 h-4" />
-                                                            </div>
-                                                            <div className="text-left">
-                                                                <span className="font-semibold block max-w-xs truncate text-slate-200 group-hover:text-white">
-                                                                    {comment.attachment_name || 'Attached File'}
-                                                                </span>
-                                                                <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                                                                    <Download className="w-3 h-3" /> Download / Open
-                                                                </span>
-                                                            </div>
-                                                        </a>
                                                     )}
                                                 </div>
+                                            </div>
+
+                                            {editingCommentId === comment.id ? (
+                                                <div className="pl-10 space-y-3 pt-2">
+                                                    <textarea
+                                                        rows={3}
+                                                        value={editCommentText}
+                                                        onChange={(e) => setEditCommentText(e.target.value)}
+                                                        placeholder="Edit your question/comment..."
+                                                        className="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-xs sm:text-sm text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                                                    />
+
+                                                    {/* Existing attachment if not removed and no new one selected */}
+                                                    {!editCommentRemoveExistingAttachment && editCommentExistingAttachmentUrl && !editCommentAttachment && (
+                                                        <div className="flex items-center justify-between p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs">
+                                                            <div className="flex items-center gap-2 truncate">
+                                                                {editCommentExistingAttachmentType === 'image' ? (
+                                                                    <img 
+                                                                        src={editCommentExistingAttachmentUrl} 
+                                                                        alt="Existing" 
+                                                                        className="w-9 h-9 object-cover rounded border border-slate-700"
+                                                                    />
+                                                                ) : (
+                                                                    <FileText className="w-5 h-5 text-sky-400 shrink-0" />
+                                                                )}
+                                                                <span className="text-slate-300 truncate text-xs">
+                                                                    {editCommentExistingAttachmentName || 'Attached File'}
+                                                                </span>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setEditCommentRemoveExistingAttachment(true)}
+                                                                className="p-1 text-slate-400 hover:text-rose-400"
+                                                                title="Remove attachment"
+                                                            >
+                                                                <X className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                    )}
+
+                                                    {/* New attachment preview */}
+                                                    {editCommentAttachment && (
+                                                        <div className="flex items-center justify-between p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs">
+                                                            <div className="flex items-center gap-2 truncate">
+                                                                {editCommentAttachmentPreview ? (
+                                                                    <img 
+                                                                        src={editCommentAttachmentPreview} 
+                                                                        alt="New preview" 
+                                                                        className="w-9 h-9 object-cover rounded border border-slate-700"
+                                                                    />
+                                                                ) : (
+                                                                    <FileText className="w-5 h-5 text-sky-400 shrink-0" />
+                                                                )}
+                                                                <div className="truncate">
+                                                                    <span className="text-slate-300 truncate text-xs block">{editCommentAttachment.name}</span>
+                                                                    <span className="text-[10px] text-slate-500">{(editCommentAttachment.size / 1024).toFixed(1)} KB</span>
+                                                                </div>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleRemoveEditNewFile}
+                                                                className="p-1 text-slate-400 hover:text-rose-400"
+                                                                title="Remove new file"
+                                                            >
+                                                                <X className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                    )}
+
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex items-center gap-2">
+                                                            <input
+                                                                ref={editFileInputRef}
+                                                                type="file"
+                                                                onChange={handleEditFileChange}
+                                                                accept="image/*,.pdf,.doc,.docx,.txt,.zip,.rar,.xls,.xlsx,.ppt,.pptx"
+                                                                className="hidden"
+                                                                id={`edit-file-input-${comment.id}`}
+                                                            />
+                                                            <label
+                                                                htmlFor={`edit-file-input-${comment.id}`}
+                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium cursor-pointer border border-slate-700 transition-colors"
+                                                            >
+                                                                <Paperclip className="w-3.5 h-3.5 text-sky-400" />
+                                                                <span>{editCommentExistingAttachmentUrl && !editCommentRemoveExistingAttachment ? 'Change File' : 'Attach File'}</span>
+                                                            </label>
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleCancelEdit}
+                                                                className="px-3.5 py-1.5 rounded-xl text-slate-400 hover:text-slate-200 text-xs font-medium"
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={submittingEdit}
+                                                                onClick={() => handleSaveEdit(comment.id, false)}
+                                                                className="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                                                            >
+                                                                {submittingEdit ? 'Saving...' : 'Save Changes'}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    {comment.content && (
+                                                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed pl-10 whitespace-pre-wrap">
+                                                            {comment.content}
+                                                        </p>
+                                                    )}
+
+                                                    {/* Comment Attachment */}
+                                                    {comment.attachment_url && (
+                                                        <div className="pl-10">
+                                                            {comment.attachment_type === 'image' ? (
+                                                                <div 
+                                                                    onClick={() => setPreviewModalImage(comment.attachment_url!)}
+                                                                    className="inline-block relative group cursor-pointer overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950 max-w-xs transition-all hover:border-sky-500 shadow-md"
+                                                                >
+                                                                    <img 
+                                                                        src={comment.attachment_url} 
+                                                                        alt={comment.attachment_name || 'Attached image'} 
+                                                                        className="max-h-56 max-w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                                                        loading="lazy"
+                                                                    />
+                                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-white text-xs font-semibold transition-opacity">
+                                                                        <Eye className="w-4 h-4" />
+                                                                        <span>View Full Image</span>
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <a
+                                                                    href={comment.attachment_url}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    download={comment.attachment_name || true}
+                                                                    className="inline-flex items-center gap-2.5 px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-xl text-xs text-sky-400 hover:text-sky-300 transition-colors group"
+                                                                >
+                                                                    <div className="w-7 h-7 rounded-lg bg-sky-950 border border-sky-800/60 flex items-center justify-center text-sky-400 group-hover:scale-105 transition-transform">
+                                                                        <FileText className="w-4 h-4" />
+                                                                    </div>
+                                                                    <div className="text-left">
+                                                                        <span className="font-semibold block max-w-xs truncate text-slate-200 group-hover:text-white">
+                                                                            {comment.attachment_name || 'Attached File'}
+                                                                        </span>
+                                                                        <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                                                                            <Download className="w-3 h-3" /> Download / Open
+                                                                        </span>
+                                                                    </div>
+                                                                </a>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </>
                                             )}
 
                                             {/* Nested Replies */}
@@ -1058,49 +1319,175 @@ export const LessonPlayerPage: React.FC = () => {
                                                                         {reply.user.role === 'teacher' ? 'Instructor' : 'Reply'}
                                                                     </span>
                                                                 </div>
-                                                                <span className="text-[9px] text-slate-500">
-                                                                    {new Date(reply.created_at).toLocaleDateString('en-US')}
-                                                                </span>
-                                                            </div>
-                                                            {reply.content && (
-                                                                <p className="text-slate-300 pl-1 whitespace-pre-wrap">{reply.content}</p>
-                                                            )}
-
-                                                            {/* Reply Attachment */}
-                                                            {reply.attachment_url && (
-                                                                <div className="pl-1 pt-1">
-                                                                    {reply.attachment_type === 'image' ? (
-                                                                        <div 
-                                                                            onClick={() => setPreviewModalImage(reply.attachment_url!)}
-                                                                            className="inline-block relative group cursor-pointer overflow-hidden rounded-lg border border-slate-700 bg-slate-950 max-w-xs transition-all hover:border-sky-500 shadow-xs"
-                                                                        >
-                                                                            <img 
-                                                                                src={reply.attachment_url} 
-                                                                                alt={reply.attachment_name || 'Attached image'} 
-                                                                                className="max-h-40 max-w-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                                                                loading="lazy"
-                                                                            />
-                                                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1 text-white text-[10px] font-semibold transition-opacity">
-                                                                                <Eye className="w-3.5 h-3.5" />
-                                                                                <span>View Image</span>
-                                                                            </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-[9px] text-slate-500">
+                                                                        {new Date(reply.created_at).toLocaleDateString('en-US')}
+                                                                    </span>
+                                                                    {(user && (user.id === reply.user_id || user.role === 'admin')) && (
+                                                                        <div className="flex items-center gap-1 bg-slate-900/80 rounded-md p-0.5 border border-slate-700/50">
+                                                                            <button
+                                                                                onClick={() => handleStartEdit(reply)}
+                                                                                className="p-0.5 rounded text-slate-400 hover:text-sky-400 hover:bg-slate-700/60 transition-colors"
+                                                                                title="Edit Reply"
+                                                                            >
+                                                                                <Edit3 className="w-3 h-3" />
+                                                                            </button>
+                                                                            <button
+                                                                                onClick={() => handleDeleteComment(reply.id, true, comment.id)}
+                                                                                className="p-0.5 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-700/60 transition-colors"
+                                                                                title="Delete Reply"
+                                                                            >
+                                                                                <Trash2 className="w-3 h-3" />
+                                                                            </button>
                                                                         </div>
-                                                                    ) : (
-                                                                        <a
-                                                                            href={reply.attachment_url}
-                                                                            target="_blank"
-                                                                            rel="noopener noreferrer"
-                                                                            download={reply.attachment_name || true}
-                                                                            className="inline-flex items-center gap-2 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-sky-400 hover:text-sky-300 transition-colors group"
-                                                                        >
-                                                                            <FileText className="w-3.5 h-3.5 text-sky-400" />
-                                                                            <span className="text-[11px] font-medium max-w-[200px] truncate text-slate-200 group-hover:text-white">
-                                                                                {reply.attachment_name || 'Attached File'}
-                                                                            </span>
-                                                                            <Download className="w-3 h-3 text-slate-400" />
-                                                                        </a>
                                                                     )}
                                                                 </div>
+                                                            </div>
+
+                                                            {editingCommentId === reply.id ? (
+                                                                <div className="space-y-2 pt-1 pl-1">
+                                                                    <textarea
+                                                                        rows={2}
+                                                                        value={editCommentText}
+                                                                        onChange={(e) => setEditCommentText(e.target.value)}
+                                                                        placeholder="Edit your reply..."
+                                                                        className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500"
+                                                                    />
+
+                                                                    {/* Existing attachment if not removed and no new one selected */}
+                                                                    {!editCommentRemoveExistingAttachment && editCommentExistingAttachmentUrl && !editCommentAttachment && (
+                                                                        <div className="flex items-center justify-between p-2 bg-slate-900 border border-slate-700 rounded-lg text-xs">
+                                                                            <div className="flex items-center gap-2 truncate">
+                                                                                {editCommentExistingAttachmentType === 'image' ? (
+                                                                                    <img 
+                                                                                        src={editCommentExistingAttachmentUrl} 
+                                                                                        alt="Existing" 
+                                                                                        className="w-7 h-7 object-cover rounded border border-slate-700"
+                                                                                    />
+                                                                                ) : (
+                                                                                    <FileText className="w-4 h-4 text-sky-400 shrink-0" />
+                                                                                )}
+                                                                                <span className="text-slate-300 truncate text-[11px]">
+                                                                                    {editCommentExistingAttachmentName || 'Attached File'}
+                                                                                </span>
+                                                                            </div>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setEditCommentRemoveExistingAttachment(true)}
+                                                                                className="p-1 text-slate-400 hover:text-rose-400"
+                                                                                title="Remove attachment"
+                                                                            >
+                                                                                <X className="w-3.5 h-3.5" />
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+
+                                                                    {/* New attachment preview */}
+                                                                    {editCommentAttachment && (
+                                                                        <div className="flex items-center justify-between p-2 bg-slate-900 border border-slate-700 rounded-lg text-xs">
+                                                                            <div className="flex items-center gap-2 truncate">
+                                                                                {editCommentAttachmentPreview ? (
+                                                                                    <img 
+                                                                                        src={editCommentAttachmentPreview} 
+                                                                                        alt="New preview" 
+                                                                                        className="w-7 h-7 object-cover rounded border border-slate-700"
+                                                                                    />
+                                                                                ) : (
+                                                                                    <FileText className="w-4 h-4 text-sky-400 shrink-0" />
+                                                                                )}
+                                                                                <span className="text-slate-300 truncate text-[11px]">{editCommentAttachment.name}</span>
+                                                                            </div>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={handleRemoveEditNewFile}
+                                                                                className="p-1 text-slate-400 hover:text-rose-400"
+                                                                                title="Remove new file"
+                                                                            >
+                                                                                <X className="w-3.5 h-3.5" />
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+
+                                                                    <div className="flex items-center justify-between pt-1">
+                                                                        <div className="flex items-center gap-1.5">
+                                                                            <input
+                                                                                ref={editFileInputRef}
+                                                                                type="file"
+                                                                                onChange={handleEditFileChange}
+                                                                                accept="image/*,.pdf,.doc,.docx,.txt,.zip,.rar,.xls,.xlsx,.ppt,.pptx"
+                                                                                className="hidden"
+                                                                                id={`edit-file-input-${reply.id}`}
+                                                                            />
+                                                                            <label
+                                                                                htmlFor={`edit-file-input-${reply.id}`}
+                                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-[11px] text-slate-300 hover:text-white cursor-pointer transition-colors"
+                                                                            >
+                                                                                <Paperclip className="w-3 h-3 text-sky-400" />
+                                                                                <span>{editCommentExistingAttachmentUrl && !editCommentRemoveExistingAttachment ? 'Change File' : 'Attach'}</span>
+                                                                            </label>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={handleCancelEdit}
+                                                                                className="px-2.5 py-1 text-slate-400 hover:text-slate-200 text-xs"
+                                                                            >
+                                                                                Cancel
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={submittingEdit}
+                                                                                onClick={() => handleSaveEdit(reply.id, true, comment.id)}
+                                                                                className="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-1 disabled:opacity-50"
+                                                                            >
+                                                                                {submittingEdit ? 'Saving...' : 'Save'}
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <>
+                                                                    {reply.content && (
+                                                                        <p className="text-slate-300 pl-1 whitespace-pre-wrap">{reply.content}</p>
+                                                                    )}
+
+                                                                    {/* Reply Attachment */}
+                                                                    {reply.attachment_url && (
+                                                                        <div className="pl-1 pt-1">
+                                                                            {reply.attachment_type === 'image' ? (
+                                                                                <div 
+                                                                                    onClick={() => setPreviewModalImage(reply.attachment_url!)}
+                                                                                    className="inline-block relative group cursor-pointer overflow-hidden rounded-lg border border-slate-700 bg-slate-950 max-w-xs transition-all hover:border-sky-500 shadow-xs"
+                                                                                >
+                                                                                    <img 
+                                                                                        src={reply.attachment_url} 
+                                                                                        alt={reply.attachment_name || 'Attached image'} 
+                                                                                        className="max-h-40 max-w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                                                                        loading="lazy"
+                                                                                    />
+                                                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1 text-white text-[10px] font-semibold transition-opacity">
+                                                                                        <Eye className="w-3.5 h-3.5" />
+                                                                                        <span>View Image</span>
+                                                                                    </div>
+                                                                                </div>
+                                                                            ) : (
+                                                                                <a
+                                                                                    href={reply.attachment_url}
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    download={reply.attachment_name || true}
+                                                                                    className="inline-flex items-center gap-2 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-xs text-sky-400 hover:text-sky-300 transition-colors group"
+                                                                                >
+                                                                                    <FileText className="w-3.5 h-3.5 text-sky-400" />
+                                                                                    <span className="text-[11px] font-medium max-w-[200px] truncate text-slate-200 group-hover:text-white">
+                                                                                        {reply.attachment_name || 'Attached File'}
+                                                                                    </span>
+                                                                                    <Download className="w-3 h-3 text-slate-400" />
+                                                                                </a>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                </>
                                                             )}
                                                         </div>
                                                     ))}

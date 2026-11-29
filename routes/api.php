@@ -133,6 +133,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('learning/lessons/{lesson}/comments', [LessonCommentController::class, 'index']);
     Route::post('learning/lessons/{lesson}/comments', [LessonCommentController::class, 'store']);
     Route::post('learning/comments/{comment}/reply', [LessonCommentController::class, 'reply']);
+    Route::match(['put', 'post'], 'learning/comments/{comment}', [LessonCommentController::class, 'update']);
+    Route::delete('learning/comments/{comment}', [LessonCommentController::class, 'destroy']);
 
     // Class Rating & Reviews
     Route::get('learning/lessons/{lesson}/reviews', [LessonReviewController::class, 'getLessonReviews']);

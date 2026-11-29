@@ -172,4 +172,126 @@ class LessonCommentController extends Controller
             'reply' => $reply->load('user:id,name,role'),
         ], 201);
     }
+
+    public function update(Request $request, LessonComment $comment): JsonResponse
+    {
+        $user = auth()->user();
+
+        // Check ownership or admin
+        if ($comment->user_id !== $user->id && !($user && $user->isAdmin())) {
+            return response()->json([
+                'message' => 'You do not have permission to edit this comment.',
+            ], 403);
+        }
+
+        $request->validate([
+            'content' => ['nullable', 'string', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'max:20480', 'mimes:jpeg,png,jpg,gif,webp,svg,bmp,pdf,doc,docx,txt,zip,rar,xls,xlsx,ppt,pptx,csv'],
+            'remove_attachment' => ['nullable'],
+        ]);
+
+        $content = trim((string)($request->input('content') ?? ''));
+        $removeAttachment = filter_var($request->input('remove_attachment'), FILTER_VALIDATE_BOOLEAN);
+
+        $attachmentUrl = $comment->attachment_url;
+        $attachmentName = $comment->attachment_name;
+        $attachmentType = $comment->attachment_type;
+
+        if ($removeAttachment) {
+            $attachmentUrl = null;
+            $attachmentName = null;
+            $attachmentType = null;
+        }
+
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $attachmentName = $file->getClientOriginalName();
+            $extension = strtolower($file->getClientOriginalExtension());
+            $mimeType = $file->getMimeType() ?: 'application/octet-stream';
+
+            $imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'bmp'];
+            if (str_starts_with($mimeType, 'image/') || in_array($extension, $imageExtensions)) {
+                $attachmentType = 'image';
+            } else {
+                $attachmentType = 'file';
+            }
+
+            $path = $file->store('comment_attachments', 'public');
+            $attachmentUrl = asset('storage/' . $path);
+
+            try {
+                $destPath = public_path('storage/' . $path);
+                $destDir = dirname($destPath);
+                if (!file_exists($destDir)) {
+                    @mkdir($destDir, 0755, true);
+                }
+                @copy(storage_path('app/public/' . $path), $destPath);
+            } catch (\Throwable $e) {
+                // Ignore copy failure
+            }
+        }
+
+        if (empty($content) && empty($attachmentUrl)) {
+            return response()->json([
+                'message' => 'Comment cannot be completely empty.',
+            ], 422);
+        }
+
+        $comment->update([
+            'content' => $content,
+            'attachment_url' => $attachmentUrl,
+            'attachment_name' => $attachmentName,
+            'attachment_type' => $attachmentType,
+        ]);
+
+        return response()->json([
+            'message' => 'Comment updated successfully.',
+            'comment' => $comment->load('user:id,name,role'),
+        ]);
+    }
+
+    public function destroy(LessonComment $comment): JsonResponse
+    {
+        $user = auth()->user();
+
+        // Check ownership or admin or course instructor
+        $isAuthor = $comment->user_id === $user->id;
+        $isAdmin = $user && $user->isAdmin();
+        $isInstructor = false;
+
+        if (!$isAuthor && !$isAdmin && $comment->lesson && $comment->lesson->course) {
+            $isInstructor = $comment->lesson->course->instructors()->where('users.id', $user->id)->exists()
+                || ($comment->lesson->course->instructor_id === $user->id);
+        }
+
+        if (!$isAuthor && !$isAdmin && !$isInstructor) {
+            return response()->json([
+                'message' => 'You do not have permission to delete this comment.',
+            ], 403);
+        }
+
+        // Delete local attachment file if exists
+        if ($comment->attachment_url && str_contains($comment->attachment_url, 'comment_attachments/')) {
+            try {
+                $relative = substr($comment->attachment_url, strpos($comment->attachment_url, 'comment_attachments/'));
+                @unlink(storage_path('app/public/' . $relative));
+                @unlink(public_path('storage/' . $relative));
+            } catch (\Throwable $e) {}
+        }
+
+        // If it's a parent comment, delete its replies too
+        if (!$comment->parent_id) {
+            LessonComment::where('parent_id', $comment->id)->delete();
+        }
+
+        $commentId = $comment->id;
+        $parentId = $comment->parent_id;
+        $comment->delete();
+
+        return response()->json([
+            'message' => 'Comment deleted successfully.',
+            'comment_id' => $commentId,
+            'parent_id' => $parentId,
+        ]);
+    }
 }
