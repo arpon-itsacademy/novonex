@@ -240,7 +240,7 @@
     "src": "node_modules/katex/dist/fonts/KaTeX_Typewriter-Regular.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BQGKD7hF.css",
+    "file": "assets/app-aKjWlyDO.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -249,7 +249,7 @@
     ]
   },
   "resources/js/main.tsx": {
-    "file": "assets/main-MIzabQA8.js",
+    "file": "assets/main-CojkDxgn.js",
     "name": "main",
     "src": "resources/js/main.tsx",
     "isEntry": true,

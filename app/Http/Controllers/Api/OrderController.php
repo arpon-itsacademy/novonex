@@ -15,6 +15,7 @@ use App\Models\Enrollment;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\User;
 use App\Notifications\PaymentConfirmedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -556,7 +557,16 @@ class OrderController extends Controller
                 ]);
             }
 
-            // Refund any redeemed points if order is rejected
+            // Revoke course enrollments so student loses course access immediately
+            $this->revokeOrderEnrollments($order);
+
+            // Reverse affiliate commissions if credited
+            $this->reverseAffiliateCommissions($order);
+
+            // Reverse awarded purchase points
+            $this->reverseAwardedPoints($order);
+
+            // Refund any redeemed points if order had redeemed points
             try {
                 app(\App\Services\PointService::class)->refundOrderRedeemedPoints($order);
             } catch (\Throwable $e) {
@@ -567,9 +577,153 @@ class OrderController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payment has been rejected.',
+            'message' => 'Payment has been rejected and student course access has been revoked.',
             'order' => $order->fresh(['user', 'course', 'latestPayment']),
         ]);
+    }
+
+    /**
+     * Update order status arbitrarily (paid, failed, pending) and manage enrollment accordingly.
+     */
+    public function updateStatus(Request $request, Order $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'payment_status' => ['required', 'string', 'in:paid,failed,pending'],
+            'order_status' => ['nullable', 'string', 'in:pending,processing,completed,cancelled'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $newPaymentStatus = $validated['payment_status'];
+
+        if ($newPaymentStatus === 'paid') {
+            if ($order->payment_status === Order::PAYMENT_PAID) {
+                return response()->json([
+                    'message' => 'This order is already verified and marked as paid.',
+                    'order' => $order->fresh(['user', 'course', 'latestPayment']),
+                ]);
+            }
+            return $this->confirmPayment($request, $order);
+        }
+
+        if ($newPaymentStatus === 'failed') {
+            return $this->rejectPayment($request, $order);
+        }
+
+        // newPaymentStatus === 'pending'
+        DB::transaction(function () use ($order, $validated) {
+            $order->update([
+                'payment_status' => Order::PAYMENT_PENDING,
+                'order_status' => Order::ORDER_PENDING,
+                'notes' => $validated['reason'] ?? 'Order status set back to pending verification.',
+            ]);
+
+            if ($order->latestPayment) {
+                $order->latestPayment->update([
+                    'status' => Payment::STATUS_PENDING,
+                    'verified_by' => null,
+                    'verified_at' => null,
+                    'notes' => $validated['reason'] ?? null,
+                ]);
+            }
+
+            // Revoke course enrollments while order is pending
+            $this->revokeOrderEnrollments($order);
+
+            // Reverse affiliate commissions
+            $this->reverseAffiliateCommissions($order);
+
+            // Reverse awarded points
+            $this->reverseAwardedPoints($order);
+
+            AuditLog::log('payment_set_pending', 'Order', $order->id, null, ['reason' => $validated['reason'] ?? null]);
+        });
+
+        return response()->json([
+            'message' => 'Order status set to pending and student course access has been revoked.',
+            'order' => $order->fresh(['user', 'course', 'latestPayment']),
+        ]);
+    }
+
+    /**
+     * Revoke / delete course enrollments associated with this order.
+     */
+    protected function revokeOrderEnrollments(Order $order): void
+    {
+        // 1. Delete all enrollments tied directly to this order_id
+        Enrollment::where('order_id', $order->id)->delete();
+
+        // 2. Also check all course IDs in this order (items and primary course_id)
+        $courseIds = $order->items()->pluck('course_id')->filter()->toArray();
+        if ($order->course_id) {
+            $courseIds[] = $order->course_id;
+        }
+        $courseIds = array_unique($courseIds);
+
+        if (!empty($courseIds)) {
+            // Delete enrollments for this user in these courses
+            // that do not belong to another paid order
+            $otherPaidOrderIds = Order::where('user_id', $order->user_id)
+                ->where('id', '!=', $order->id)
+                ->where('payment_status', Order::PAYMENT_PAID)
+                ->pluck('id')
+                ->toArray();
+
+            $query = Enrollment::where('user_id', $order->user_id)
+                ->whereIn('course_id', $courseIds);
+
+            if (!empty($otherPaidOrderIds)) {
+                $query->where(function ($q) use ($otherPaidOrderIds) {
+                    $q->whereNotIn('order_id', $otherPaidOrderIds)
+                      ->orWhereNull('order_id');
+                });
+            }
+
+            $query->delete();
+        }
+    }
+
+    /**
+     * Reverse any affiliate commissions credited for this order.
+     */
+    protected function reverseAffiliateCommissions(Order $order): void
+    {
+        if ($order->affiliate_id && $order->affiliateProfile) {
+            $commissions = AffiliateCommission::where('order_id', $order->id)
+                ->where('status', AffiliateCommission::STATUS_APPROVED)
+                ->get();
+            foreach ($commissions as $comm) {
+                $affiliate = $order->affiliateProfile;
+                $affiliate->balance = max(0, (float)$affiliate->balance - (float)$comm->commission_amount);
+                $affiliate->total_earned = max(0, (float)$affiliate->total_earned - (float)$comm->commission_amount);
+                $affiliate->save();
+                $comm->update(['status' => AffiliateCommission::STATUS_CANCELLED]);
+            }
+        }
+    }
+
+    /**
+     * Reverse any course purchase reward points awarded for this order.
+     */
+    protected function reverseAwardedPoints(Order $order): void
+    {
+        try {
+            \App\Models\PointTransaction::ensureTableExists();
+            $awardedTx = \App\Models\PointTransaction::where('type', \App\Models\PointTransaction::TYPE_COURSE_PURCHASE)
+                ->where('reference_id', $order->id)
+                ->where('reference_type', Order::class)
+                ->first();
+            if ($awardedTx && (int)$awardedTx->amount > 0) {
+                $user = User::lockForUpdate()->find($order->user_id);
+                if ($user) {
+                    $user->points_balance = max(0, (int)$user->points_balance - (int)$awardedTx->amount);
+                    $user->total_points_earned = max(0, (int)$user->total_points_earned - (int)$awardedTx->amount);
+                    $user->save();
+                }
+                $awardedTx->delete();
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Reversing awarded purchase points failed: ' . $e->getMessage());
+        }
     }
 
     /**
