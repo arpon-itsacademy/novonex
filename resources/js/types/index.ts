@@ -158,6 +158,14 @@ export interface LessonComment {
     replies?: LessonComment[];
 }
 
+export interface OrderItem {
+    id: number;
+    order_id: number;
+    course_id: number;
+    price: number;
+    course?: Course;
+}
+
 export interface Order {
     id: number;
     order_number: string;
@@ -173,6 +181,7 @@ export interface Order {
     created_at: string;
     user?: User;
     course?: Course;
+    items?: OrderItem[];
     latest_payment?: Payment;
 }
 

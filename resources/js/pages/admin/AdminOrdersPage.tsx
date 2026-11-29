@@ -11,7 +11,9 @@ import {
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
-    ArrowUpDown
+    ArrowUpDown,
+    BookOpen,
+    Layers
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
@@ -213,7 +215,7 @@ export const AdminOrdersPage: React.FC = () => {
                         type="text"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search order number, student name, phone..."
+                        placeholder="Search order number, student, phone, or course..."
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                     />
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -278,7 +280,7 @@ export const AdminOrdersPage: React.FC = () => {
                             <tr>
                                 <th className="py-4 px-6">Order Number</th>
                                 <th className="py-4 px-4">Student</th>
-                                <th className="py-4 px-4">Course</th>
+                                <th className="py-4 px-4">Courses / Items</th>
                                 <th className="py-4 px-4">Amount</th>
                                 <th className="py-4 px-4">Method & TrxID</th>
                                 <th className="py-4 px-4">Status</th>
@@ -301,6 +303,8 @@ export const AdminOrdersPage: React.FC = () => {
                             ) : (
                                 orders.map((order) => {
                                     const payment = order.latest_payment;
+                                    const hasMultipleItems = Boolean(order.items && order.items.length > 1);
+
                                     return (
                                         <tr key={order.id} className="hover:bg-slate-50/60 transition-colors">
                                             <td className="py-4 px-6 font-mono font-bold text-slate-900">
@@ -312,8 +316,31 @@ export const AdminOrdersPage: React.FC = () => {
                                                 <div className="text-[11px] text-slate-400 font-mono">{order.user?.phone}</div>
                                             </td>
 
-                                            <td className="py-4 px-4 max-w-[180px] truncate">
-                                                {order.course?.title}
+                                            {/* Course / Items purchased */}
+                                            <td className="py-4 px-4 max-w-[240px]">
+                                                {hasMultipleItems ? (
+                                                    <div className="space-y-1">
+                                                        <div
+                                                            className="font-bold text-slate-900 truncate"
+                                                            title={order.items!.map(i => i.course?.title || `Course #${i.course_id}`).join(', ')}
+                                                        >
+                                                            {order.items![0]?.course?.title || order.course?.title}
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-bold text-[10px] border border-sky-200/60 shadow-2xs">
+                                                                <Layers className="w-3 h-3 text-sky-500" />
+                                                                <span>+{order.items!.length - 1} more ({order.items!.length} courses)</span>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div
+                                                        className="truncate font-bold text-slate-900"
+                                                        title={order.course?.title || order.items?.[0]?.course?.title || 'Unknown Course'}
+                                                    >
+                                                        {order.course?.title || order.items?.[0]?.course?.title || 'Unknown Course'}
+                                                    </div>
+                                                )}
                                             </td>
 
                                             <td className="py-4 px-4">
@@ -463,6 +490,7 @@ export const AdminOrdersPage: React.FC = () => {
             >
                 {viewOrder && (
                     <div className="space-y-4 text-xs text-slate-700">
+                        {/* Basic Info */}
                         <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
                             <div className="flex justify-between font-mono font-bold text-slate-900 border-b border-slate-200 pb-2">
                                 <span>Order Number:</span>
@@ -476,13 +504,50 @@ export const AdminOrdersPage: React.FC = () => {
                                 <span className="text-slate-500">Phone Number:</span>
                                 <span className="font-mono">{viewOrder.user?.phone}</span>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="text-slate-500">Course Name:</span>
-                                <span className="font-bold text-slate-800">{viewOrder.course?.title}</span>
-                            </div>
-                            <div className="flex justify-between items-center pt-1">
+                            <div className="flex justify-between items-center pt-1 border-t border-slate-200">
                                 <span className="text-slate-500">Status:</span>
                                 {renderStatusBadge(viewOrder.payment_status)}
+                            </div>
+                        </div>
+
+                        {/* Purchased Courses / Items Breakdown */}
+                        <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5">
+                            <div className="flex items-center justify-between font-bold text-slate-900 border-b border-slate-200/80 pb-2">
+                                <span className="flex items-center gap-1.5 text-xs text-slate-900 font-bold">
+                                    <BookOpen className="w-4 h-4 text-sky-600" />
+                                    <span>Purchased Courses ({viewOrder.items && viewOrder.items.length > 0 ? viewOrder.items.length : 1})</span>
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-400 font-normal">Original Price</span>
+                            </div>
+                            <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5">
+                                {viewOrder.items && viewOrder.items.length > 0 ? (
+                                    viewOrder.items.map((item, idx) => (
+                                        <div key={item.id || idx} className="flex justify-between items-center py-2 px-3 bg-white rounded-xl border border-slate-200/70 shadow-2xs">
+                                            <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                                                <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                                    {idx + 1}
+                                                </span>
+                                                <div className="truncate">
+                                                    <div className="font-bold text-slate-800 text-xs truncate">
+                                                        {item.course?.title || `Course #${item.course_id}`}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <span className="font-mono font-bold text-slate-900 text-xs shrink-0">
+                                                {formatBDT(item.price || item.course?.price || 0)}
+                                            </span>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="flex justify-between items-center py-2 px-3 bg-white rounded-xl border border-slate-200/70 shadow-2xs">
+                                        <span className="font-bold text-slate-800 text-xs">
+                                            {viewOrder.course?.title || 'Unknown Course'}
+                                        </span>
+                                        <span className="font-mono font-bold text-slate-900 text-xs">
+                                            {formatBDT(viewOrder.course?.price || viewOrder.original_price)}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -560,15 +625,36 @@ export const AdminOrdersPage: React.FC = () => {
             >
                 {editingOrder && (
                     <form onSubmit={handleUpdateStatus} className="space-y-4 text-xs text-slate-700">
-                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                             <div className="flex justify-between font-bold text-slate-900">
                                 <span>Student: {editingOrder.user?.name}</span>
                                 <span className="text-sky-600">{formatBDT(editingOrder.final_amount)}</span>
                             </div>
-                            <div className="text-[11px] text-slate-500 truncate">
-                                Course: {editingOrder.course?.title || 'Course Package'}
+
+                            {/* Multi-course breakdown in Edit Modal */}
+                            <div className="text-[11px] text-slate-600">
+                                {editingOrder.items && editingOrder.items.length > 1 ? (
+                                    <div className="space-y-1">
+                                        <span className="text-slate-500 font-medium">Courses ({editingOrder.items.length}):</span>
+                                        <div className="space-y-0.5 max-h-24 overflow-y-auto pl-1">
+                                            {editingOrder.items.map((it, idx) => (
+                                                <div key={it.id || idx} className="font-semibold text-slate-800 truncate">
+                                                    • {it.course?.title || `Course #${it.course_id}`}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <span className="text-slate-500">Course: </span>
+                                        <strong className="text-slate-800 font-bold">
+                                            {editingOrder.course?.title || editingOrder.items?.[0]?.course?.title || 'Course Package'}
+                                        </strong>
+                                    </div>
+                                )}
                             </div>
-                            <div className="text-[11px] text-slate-600 flex items-center gap-1.5 pt-1">
+
+                            <div className="text-[11px] text-slate-600 flex items-center gap-1.5 pt-1.5 border-t border-slate-200">
                                 <span>Current Status:</span>
                                 {renderStatusBadge(editingOrder.payment_status)}
                             </div>
@@ -598,7 +684,7 @@ export const AdminOrdersPage: React.FC = () => {
                                             <span>Approved (Active Course Access)</span>
                                         </div>
                                         <div className="text-[11px] text-slate-500 mt-0.5">
-                                            Confirms payment and activates/restores course enrollment for the student.
+                                            Confirms payment and activates/restores course enrollment for all courses in this order.
                                         </div>
                                     </div>
                                 </label>
@@ -624,7 +710,7 @@ export const AdminOrdersPage: React.FC = () => {
                                             <span>Rejected (Revoke Course Access)</span>
                                         </div>
                                         <div className="text-[11px] text-rose-600 font-semibold mt-0.5">
-                                            Immediately revokes the student's access to this course.
+                                            Immediately revokes the student's access to all courses in this order.
                                         </div>
                                     </div>
                                 </label>

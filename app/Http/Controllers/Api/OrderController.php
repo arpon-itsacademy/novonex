@@ -380,7 +380,12 @@ class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Order::query()
-            ->with(['user:id,name,phone,email', 'course:id,title,price', 'latestPayment']);
+            ->with([
+                'user:id,name,phone,email',
+                'course:id,title,price',
+                'items.course:id,title,price',
+                'latestPayment'
+            ]);
 
         if ($request->filled('payment_status')) {
             $query->where('payment_status', $request->payment_status);
@@ -393,6 +398,12 @@ class OrderController extends Controller
                   ->orWhereHas('user', function ($uq) use ($search) {
                       $uq->where('name', 'like', "%{$search}%")
                          ->orWhere('phone', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('course', function ($cq) use ($search) {
+                      $cq->where('title', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('items.course', function ($icq) use ($search) {
+                      $icq->where('title', 'like', "%{$search}%");
                   });
             });
         }
@@ -539,7 +550,7 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => 'Payment has been verified successfully and student enrollment is active.',
-            'order' => $order->fresh(['user', 'course', 'latestPayment']),
+            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
         ]);
     }
 
@@ -586,7 +597,7 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => 'Payment has been rejected and student course access has been revoked.',
-            'order' => $order->fresh(['user', 'course', 'latestPayment']),
+            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
         ]);
     }
 
@@ -607,7 +618,7 @@ class OrderController extends Controller
             if ($order->payment_status === Order::PAYMENT_PAID) {
                 return response()->json([
                     'message' => 'This order is already verified and marked as paid.',
-                    'order' => $order->fresh(['user', 'course', 'latestPayment']),
+                    'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
                 ]);
             }
             return $this->confirmPayment($request, $order);
@@ -648,7 +659,7 @@ class OrderController extends Controller
 
         return response()->json([
             'message' => 'Order status set to pending and student course access has been revoked.',
-            'order' => $order->fresh(['user', 'course', 'latestPayment']),
+            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
         ]);
     }
 
