@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
 import { Order } from '../../types';
@@ -13,9 +13,18 @@ import {
     ChevronsRight,
     ArrowUpDown,
     BookOpen,
-    Layers
+    Layers,
+    CheckCircle2,
+    XCircle,
+    Clock,
+    Ban,
+    RotateCcw,
+    Loader2,
+    X
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
+
+type OrderPaymentStatus = 'paid' | 'pending' | 'failed' | 'cancelled' | 'refunded';
 
 interface PaginationMeta {
     currentPage: number;
@@ -53,8 +62,16 @@ export const AdminOrdersPage: React.FC = () => {
 
     // Edit Status Modal
     const [editingOrder, setEditingOrder] = useState<Order | null>(null);
-    const [newStatus, setNewStatus] = useState<'paid' | 'pending' | 'failed'>('paid');
+    const [newStatus, setNewStatus] = useState<OrderPaymentStatus>('paid');
     const [statusReason, setStatusReason] = useState<string>('');
+
+    // Bulk Selection & Bulk Action State
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const selectAllRef = useRef<HTMLInputElement>(null);
+    const [bulkModalStatus, setBulkModalStatus] = useState<OrderPaymentStatus | null>(null);
+    const [bulkReason, setBulkReason] = useState<string>('');
+    const [bulkProcessing, setBulkProcessing] = useState<boolean>(false);
+    const [bulkFeedback, setBulkFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
     // Debounce search input
     useEffect(() => {
@@ -66,8 +83,113 @@ export const AdminOrdersPage: React.FC = () => {
     }, [search]);
 
     useEffect(() => {
+        setSelectedIds([]);
         fetchOrders();
     }, [debouncedSearch, statusFilter, sort, perPage, page]);
+
+    const visibleIds = orders.map((o) => o.id);
+    const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+    const someVisibleSelected = visibleIds.some((id) => selectedIds.includes(id));
+
+    useEffect(() => {
+        if (selectAllRef.current) {
+            selectAllRef.current.indeterminate = someVisibleSelected && !allVisibleSelected;
+        }
+    }, [someVisibleSelected, allVisibleSelected]);
+
+    const toggleSelectAll = () => {
+        if (allVisibleSelected) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(visibleIds);
+        }
+    };
+
+    const toggleSelectOrder = (orderId: number) => {
+        setSelectedIds((prev) =>
+            prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
+        );
+    };
+
+    const openBulkActionModal = (targetStatus: OrderPaymentStatus) => {
+        if (selectedIds.length === 0) return;
+        setBulkModalStatus(targetStatus);
+        setBulkReason('');
+    };
+
+    const handleConfirmBulkAction = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!bulkModalStatus || selectedIds.length === 0) return;
+
+        setBulkProcessing(true);
+        setBulkFeedback(null);
+        try {
+            const { data } = await apiClient.post('/admin/orders/bulk-status', {
+                order_ids: selectedIds,
+                payment_status: bulkModalStatus,
+                reason: bulkReason.trim() || null,
+            });
+
+            setBulkModalStatus(null);
+            setSelectedIds([]);
+            setBulkFeedback({
+                type: 'success',
+                message: data.message || 'Selected orders updated successfully.',
+            });
+            await fetchOrders();
+        } catch (err: any) {
+            setBulkFeedback({
+                type: 'error',
+                message: err.response?.data?.message || 'Failed to update selected orders.',
+            });
+        } finally {
+            setBulkProcessing(false);
+        }
+    };
+
+    const selectedApprovedCount = orders.filter(
+        (o) => selectedIds.includes(o.id) && o.payment_status === 'paid'
+    ).length;
+
+    const getStatusMeta = (status: OrderPaymentStatus) => {
+        switch (status) {
+            case 'paid':
+                return {
+                    label: 'Approve (Active Access)',
+                    shortLabel: 'Approve',
+                    btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                    description: 'Confirms payment and activates student course access for all selected orders.',
+                };
+            case 'failed':
+                return {
+                    label: 'Not Approve / Reject',
+                    shortLabel: 'Reject',
+                    btnClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+                    description: 'Marks selected orders as rejected and revokes student course access immediately.',
+                };
+            case 'pending':
+                return {
+                    label: 'Set to Pending',
+                    shortLabel: 'Pending',
+                    btnClass: 'bg-amber-500 hover:bg-amber-600 text-white',
+                    description: 'Sets selected orders back to pending verification and revokes course access until approved.',
+                };
+            case 'cancelled':
+                return {
+                    label: 'Mark as Cancelled',
+                    shortLabel: 'Cancel',
+                    btnClass: 'bg-slate-700 hover:bg-slate-800 text-white',
+                    description: 'Cancels selected orders and revokes student course access immediately.',
+                };
+            case 'refunded':
+                return {
+                    label: 'Mark as Refunded',
+                    shortLabel: 'Refund',
+                    btnClass: 'bg-purple-600 hover:bg-purple-700 text-white',
+                    description: 'Marks selected orders as refunded and revokes student course access immediately.',
+                };
+        }
+    };
 
     const fetchOrders = async () => {
         setLoading(true);
@@ -132,7 +254,14 @@ export const AdminOrdersPage: React.FC = () => {
         }
 
         if (editingOrder.payment_status === 'paid' && newStatus !== 'paid') {
-            const label = newStatus === 'failed' ? 'REJECTED' : 'PENDING';
+            const labelMap: Record<OrderPaymentStatus, string> = {
+                paid: 'APPROVED',
+                failed: 'REJECTED',
+                pending: 'PENDING',
+                cancelled: 'CANCELLED',
+                refunded: 'REFUNDED',
+            };
+            const label = labelMap[newStatus] || newStatus.toUpperCase();
             const confirmed = window.confirm(
                 `⚠️ Attention: Changing status from APPROVED to ${label} will IMMEDIATELY REVOKE the student's course access.\n\nAre you sure you want to proceed?`
             );
@@ -172,6 +301,22 @@ export const AdminOrdersPage: React.FC = () => {
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 inline-flex items-center gap-1.5 select-none">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                     <span>Pending</span>
+                </span>
+            );
+        }
+        if (status === 'cancelled') {
+            return (
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700 inline-flex items-center gap-1.5 select-none">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                    <span>Cancelled</span>
+                </span>
+            );
+        }
+        if (status === 'refunded') {
+            return (
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 inline-flex items-center gap-1.5 select-none">
+                    <span className="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                    <span>Refunded</span>
                 </span>
             );
         }
@@ -235,6 +380,8 @@ export const AdminOrdersPage: React.FC = () => {
                         <option value="pending">Pending</option>
                         <option value="paid">Approved</option>
                         <option value="failed">Rejected</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="refunded">Refunded</option>
                     </select>
 
                     {/* Sort Order */}
@@ -272,13 +419,116 @@ export const AdminOrdersPage: React.FC = () => {
                 </div>
             </div>
 
+            {/* Bulk Feedback Alert */}
+            {bulkFeedback && (
+                <div
+                    className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 ${
+                        bulkFeedback.type === 'success'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                >
+                    <div className="flex items-center gap-2">
+                        {bulkFeedback.type === 'success' ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        )}
+                        <span>{bulkFeedback.message}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setBulkFeedback(null)}
+                        className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
+
+            {/* Bulk Actions Bar */}
+            {selectedIds.length > 0 && (
+                <div className="bg-slate-900 text-white p-3.5 sm:px-5 rounded-2xl shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <span className="px-2.5 py-1 rounded-lg bg-sky-500 text-white text-xs font-black tabular-nums">
+                            {selectedIds.length} Selected
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setSelectedIds([])}
+                            className="text-xs font-semibold text-slate-300 hover:text-white underline cursor-pointer"
+                        >
+                            Clear Selection
+                        </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => openBulkActionModal('paid')}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
+                        >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Approve</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => openBulkActionModal('failed')}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
+                        >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Not Approve</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => openBulkActionModal('pending')}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
+                        >
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Pending</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => openBulkActionModal('cancelled')}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
+                        >
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>Cancelled</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => openBulkActionModal('refunded')}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
+                        >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Refunded</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Orders Table */}
             <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
                             <tr>
-                                <th className="py-4 px-6">Order Number</th>
+                                <th className="py-4 pl-6 pr-2 w-10">
+                                    <input
+                                        ref={selectAllRef}
+                                        type="checkbox"
+                                        checked={allVisibleSelected}
+                                        onChange={toggleSelectAll}
+                                        disabled={orders.length === 0}
+                                        aria-label="Select all orders on this page"
+                                        className="w-4 h-4 rounded-sm border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer disabled:opacity-40"
+                                    />
+                                </th>
+                                <th className="py-4 px-4">Order Number</th>
                                 <th className="py-4 px-4">Student</th>
                                 <th className="py-4 px-4">Courses / Items</th>
                                 <th className="py-4 px-4">Amount</th>
@@ -290,13 +540,13 @@ export const AdminOrdersPage: React.FC = () => {
                         <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
                             {loading ? (
                                 <tr>
-                                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                                    <td colSpan={8} className="py-12 text-center text-slate-400">
                                         Loading orders...
                                     </td>
                                 </tr>
                             ) : orders.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                                    <td colSpan={8} className="py-12 text-center text-slate-400">
                                         No orders found.
                                     </td>
                                 </tr>
@@ -304,10 +554,25 @@ export const AdminOrdersPage: React.FC = () => {
                                 orders.map((order) => {
                                     const payment = order.latest_payment;
                                     const hasMultipleItems = Boolean(order.items && order.items.length > 1);
+                                    const isSelected = selectedIds.includes(order.id);
 
                                     return (
-                                        <tr key={order.id} className="hover:bg-slate-50/60 transition-colors">
-                                            <td className="py-4 px-6 font-mono font-bold text-slate-900">
+                                        <tr
+                                            key={order.id}
+                                            className={`transition-colors ${
+                                                isSelected ? 'bg-sky-50/70 hover:bg-sky-50' : 'hover:bg-slate-50/60'
+                                            }`}
+                                        >
+                                            <td className="py-4 pl-6 pr-2">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={() => toggleSelectOrder(order.id)}
+                                                    aria-label={`Select order ${order.order_number}`}
+                                                    className="w-4 h-4 rounded-sm border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                                />
+                                            </td>
+                                            <td className="py-4 px-4 font-mono font-bold text-slate-900">
                                                 {order.order_number}
                                             </td>
 
@@ -740,13 +1005,65 @@ export const AdminOrdersPage: React.FC = () => {
                                         </div>
                                     </div>
                                 </label>
+
+                                <label
+                                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                                        newStatus === 'cancelled'
+                                            ? 'border-slate-600 bg-slate-100/70 ring-1 ring-slate-600'
+                                            : 'border-slate-200 hover:border-slate-300'
+                                    }`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="order_status"
+                                        value="cancelled"
+                                        checked={newStatus === 'cancelled'}
+                                        onChange={() => setNewStatus('cancelled')}
+                                        className="mt-0.5 text-slate-700 focus:ring-slate-600 cursor-pointer"
+                                    />
+                                    <div>
+                                        <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                                            <span className="w-2 h-2 rounded-full bg-slate-500"></span>
+                                            <span>Cancelled (Revoke Course Access)</span>
+                                        </div>
+                                        <div className="text-[11px] text-slate-500 mt-0.5">
+                                            Cancels this order and immediately revokes the student's course access.
+                                        </div>
+                                    </div>
+                                </label>
+
+                                <label
+                                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                                        newStatus === 'refunded'
+                                            ? 'border-purple-500 bg-purple-50/60 ring-1 ring-purple-500'
+                                            : 'border-slate-200 hover:border-slate-300'
+                                    }`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="order_status"
+                                        value="refunded"
+                                        checked={newStatus === 'refunded'}
+                                        onChange={() => setNewStatus('refunded')}
+                                        className="mt-0.5 text-purple-600 focus:ring-purple-500 cursor-pointer"
+                                    />
+                                    <div>
+                                        <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                                            <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                                            <span>Refunded (Revoke Course Access)</span>
+                                        </div>
+                                        <div className="text-[11px] text-slate-500 mt-0.5">
+                                            Marks this order as refunded and immediately revokes the student's course access.
+                                        </div>
+                                    </div>
+                                </label>
                             </div>
                         </div>
 
                         {editingOrder.payment_status === 'paid' && newStatus !== 'paid' && (
                             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] flex items-center gap-2">
                                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                                <span><strong>Warning:</strong> Changing status to {newStatus === 'failed' ? 'Rejected' : 'Pending'} will immediately revoke the student's course access.</span>
+                                <span><strong>Warning:</strong> Changing status to {getStatusMeta(newStatus).shortLabel} will immediately revoke the student's course access.</span>
                             </div>
                         )}
 
@@ -775,6 +1092,77 @@ export const AdminOrdersPage: React.FC = () => {
                                 className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs shadow-md transition-colors disabled:opacity-50 cursor-pointer"
                             >
                                 {processingId === editingOrder.id ? 'Updating...' : 'Save & Update Status'}
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </Modal>
+
+            {/* Bulk Order Status Confirmation Modal */}
+            <Modal
+                isOpen={Boolean(bulkModalStatus)}
+                onClose={() => !bulkProcessing && setBulkModalStatus(null)}
+                title={bulkModalStatus ? `Bulk Action: ${getStatusMeta(bulkModalStatus).label}` : 'Bulk Action'}
+                maxWidth="md"
+            >
+                {bulkModalStatus && (
+                    <form onSubmit={handleConfirmBulkAction} className="space-y-4 text-xs text-slate-700">
+                        <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                            <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-700">Selected Orders:</span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-black">
+                                    {selectedIds.length} order(s)
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-700">New Status:</span>
+                                {renderStatusBadge(bulkModalStatus)}
+                            </div>
+                            <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
+                                {getStatusMeta(bulkModalStatus).description}
+                            </p>
+                        </div>
+
+                        {bulkModalStatus !== 'paid' && selectedApprovedCount > 0 && (
+                            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                                <span>
+                                    <strong>Warning:</strong> {selectedApprovedCount} of the selected order(s) are currently <strong>Approved</strong>. Proceeding will immediately revoke those students&apos; course access.
+                                </span>
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="block font-bold text-slate-800 mb-1">Reason / Note (Optional)</label>
+                            <input
+                                type="text"
+                                value={bulkReason}
+                                onChange={(e) => setBulkReason(e.target.value)}
+                                placeholder="e.g. Verified in bulk, Invalid TrxID, Refunded..."
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                            />
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button
+                                type="button"
+                                disabled={bulkProcessing}
+                                onClick={() => setBulkModalStatus(null)}
+                                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={bulkProcessing}
+                                className={`px-5 py-2 font-bold rounded-xl text-xs shadow-md transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer ${getStatusMeta(bulkModalStatus).btnClass}`}
+                            >
+                                {bulkProcessing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                <span>
+                                    {bulkProcessing
+                                        ? 'Processing...'
+                                        : `Confirm ${getStatusMeta(bulkModalStatus).shortLabel} (${selectedIds.length})`}
+                                </span>
                             </button>
                         </div>
                     </form>

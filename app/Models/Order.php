@@ -18,6 +18,7 @@ class Order extends Model
     public const PAYMENT_CANCELLED = 'cancelled';
     public const PAYMENT_REFUNDED = 'refunded';
 
+    public const ORDER_PENDING = 'pending';
     public const ORDER_PROCESSING = 'processing';
     public const ORDER_COMPLETED = 'completed';
     public const ORDER_CANCELLED = 'cancelled';

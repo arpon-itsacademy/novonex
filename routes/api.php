@@ -473,6 +473,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Order Management
         Route::get('orders', [OrderController::class, 'index']);
+        Route::post('orders/bulk-status', [OrderController::class, 'bulkUpdateStatus']);
         Route::post('orders/{order}/confirm-payment', [OrderController::class, 'confirmPayment']);
         Route::post('orders/{order}/reject-payment', [OrderController::class, 'rejectPayment']);
         Route::match(['put', 'post'], 'orders/{order}/status', [OrderController::class, 'updateStatus']);

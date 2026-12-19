@@ -429,11 +429,166 @@ class OrderController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($order) {
-            $order->update([
+        $this->applyApproveOrder($order, $request->input('reason'));
+
+        return response()->json([
+            'message' => 'Payment has been verified successfully and student enrollment is active.',
+            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
+        ]);
+    }
+
+    public function rejectPayment(Request $request, Order $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $this->applyRevokeOrder($order, Order::PAYMENT_FAILED, $validated['reason'] ?? null);
+
+        return response()->json([
+            'message' => 'Payment has been rejected and student course access has been revoked.',
+            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
+        ]);
+    }
+
+    /**
+     * Update order status arbitrarily (paid, failed, pending, cancelled, refunded) and manage enrollment accordingly.
+     */
+    public function updateStatus(Request $request, Order $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'payment_status' => ['required', 'string', 'in:paid,failed,pending,cancelled,refunded'],
+            'order_status' => ['nullable', 'string', 'in:pending,processing,completed,cancelled'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $newPaymentStatus = $validated['payment_status'];
+        $reason = $validated['reason'] ?? null;
+
+        if ($newPaymentStatus === Order::PAYMENT_PAID) {
+            if ($order->payment_status === Order::PAYMENT_PAID) {
+                return response()->json([
+                    'message' => 'This order is already verified and marked as paid.',
+                    'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
+                ]);
+            }
+            $this->applyApproveOrder($order, $reason);
+
+            return response()->json([
+                'message' => 'Payment has been verified successfully and student enrollment is active.',
+                'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
+            ]);
+        }
+
+        if (in_array($newPaymentStatus, [Order::PAYMENT_FAILED, Order::PAYMENT_CANCELLED, Order::PAYMENT_REFUNDED], true)) {
+            $this->applyRevokeOrder($order, $newPaymentStatus, $reason);
+
+            $statusLabel = match ($newPaymentStatus) {
+                Order::PAYMENT_CANCELLED => 'cancelled',
+                Order::PAYMENT_REFUNDED => 'refunded',
+                default => 'rejected',
+            };
+
+            return response()->json([
+                'message' => "Order has been marked as {$statusLabel} and student course access has been revoked.",
+                'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
+            ]);
+        }
+
+        $this->applyPendingOrder($order, $reason);
+
+        return response()->json([
+            'message' => 'Order status set to pending and student course access has been revoked.',
+            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
+        ]);
+    }
+
+    /**
+     * Bulk update status for multiple selected orders.
+     */
+    public function bulkUpdateStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'order_ids.*' => ['integer', 'exists:orders,id'],
+            'payment_status' => ['required', 'string', 'in:paid,failed,pending,cancelled,refunded'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $orderIds = array_values(array_unique($validated['order_ids']));
+        $newStatus = $validated['payment_status'];
+        $reason = $validated['reason'] ?? null;
+
+        $orders = Order::whereIn('id', $orderIds)
+            ->with(['user', 'course', 'items', 'latestPayment', 'affiliateProfile'])
+            ->get();
+
+        $updatedCount = 0;
+        $skippedCount = 0;
+        $failedCount = 0;
+        $updatedOrders = [];
+
+        foreach ($orders as $order) {
+            if ($order->payment_status === $newStatus) {
+                $skippedCount++;
+                $updatedOrders[] = $order->fresh(['user', 'course', 'items.course', 'latestPayment']);
+                continue;
+            }
+
+            try {
+                if ($newStatus === Order::PAYMENT_PAID) {
+                    $this->applyApproveOrder($order, $reason);
+                } elseif ($newStatus === Order::PAYMENT_PENDING) {
+                    $this->applyPendingOrder($order, $reason);
+                } else {
+                    $this->applyRevokeOrder($order, $newStatus, $reason);
+                }
+
+                $updatedCount++;
+                $updatedOrders[] = $order->fresh(['user', 'course', 'items.course', 'latestPayment']);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error("Bulk order status update failed for Order #{$order->id}: " . $e->getMessage());
+                $failedCount++;
+            }
+        }
+
+        $statusLabels = [
+            Order::PAYMENT_PAID => 'Approved',
+            Order::PAYMENT_FAILED => 'Rejected',
+            Order::PAYMENT_PENDING => 'Pending',
+            Order::PAYMENT_CANCELLED => 'Cancelled',
+            Order::PAYMENT_REFUNDED => 'Refunded',
+        ];
+        $label = $statusLabels[$newStatus] ?? ucfirst($newStatus);
+
+        $message = "{$updatedCount} order(s) updated to {$label}.";
+        if ($skippedCount > 0) {
+            $message .= " {$skippedCount} already in {$label} status.";
+        }
+        if ($failedCount > 0) {
+            $message .= " {$failedCount} failed.";
+        }
+
+        return response()->json([
+            'message' => $message,
+            'updated_count' => $updatedCount,
+            'skipped_count' => $skippedCount,
+            'failed_count' => $failedCount,
+            'orders' => $updatedOrders,
+        ]);
+    }
+
+    protected function applyApproveOrder(Order $order, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($order, $reason) {
+            $updateData = [
                 'payment_status' => Order::PAYMENT_PAID,
                 'order_status' => Order::ORDER_COMPLETED,
-            ]);
+            ];
+            if ($reason !== null && trim($reason) !== '') {
+                $updateData['notes'] = trim($reason);
+            }
+            $order->update($updateData);
 
             if ($order->latestPayment) {
                 $order->latestPayment->update([
@@ -531,7 +686,9 @@ class OrderController extends Controller
             }
 
             // Notify student
-            $order->user->notify(new PaymentConfirmedNotification($order));
+            if ($order->user) {
+                $order->user->notify(new PaymentConfirmedNotification($order));
+            }
 
             // Award purchase reward points
             try {
@@ -547,24 +704,27 @@ class OrderController extends Controller
                 \Illuminate\Support\Facades\Log::error('Auto SMS Push on payment confirmation failed: ' . $e->getMessage());
             }
         });
-
-        return response()->json([
-            'message' => 'Payment has been verified successfully and student enrollment is active.',
-            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
-        ]);
     }
 
-    public function rejectPayment(Request $request, Order $order): JsonResponse
+    protected function applyRevokeOrder(Order $order, string $paymentStatus, ?string $reason = null): void
     {
-        $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:255'],
-        ]);
+        $defaultNotes = match ($paymentStatus) {
+            Order::PAYMENT_CANCELLED => 'Order cancelled by admin.',
+            Order::PAYMENT_REFUNDED => 'Order refunded by admin.',
+            default => 'Payment verification failed.',
+        };
 
-        DB::transaction(function () use ($order, $validated) {
+        $auditAction = match ($paymentStatus) {
+            Order::PAYMENT_CANCELLED => 'order_cancelled',
+            Order::PAYMENT_REFUNDED => 'order_refunded',
+            default => 'payment_rejected',
+        };
+
+        DB::transaction(function () use ($order, $paymentStatus, $reason, $defaultNotes, $auditAction) {
             $order->update([
-                'payment_status' => Order::PAYMENT_FAILED,
+                'payment_status' => $paymentStatus,
                 'order_status' => Order::ORDER_CANCELLED,
-                'notes' => $validated['reason'] ?? 'Payment verification failed.',
+                'notes' => ($reason !== null && trim($reason) !== '') ? trim($reason) : $defaultNotes,
             ]);
 
             if ($order->latestPayment) {
@@ -572,7 +732,7 @@ class OrderController extends Controller
                     'status' => Payment::STATUS_REJECTED,
                     'verified_by' => auth()->id(),
                     'verified_at' => now(),
-                    'notes' => $validated['reason'] ?? null,
+                    'notes' => ($reason !== null && trim($reason) !== '') ? trim($reason) : null,
                 ]);
             }
 
@@ -589,51 +749,20 @@ class OrderController extends Controller
             try {
                 app(\App\Services\PointService::class)->refundOrderRedeemedPoints($order);
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::error('Refunding redeemed points on order rejection failed: ' . $e->getMessage());
+                \Illuminate\Support\Facades\Log::error('Refunding redeemed points on order revocation failed: ' . $e->getMessage());
             }
 
-            AuditLog::log('payment_rejected', 'Order', $order->id, null, ['reason' => $validated['reason'] ?? null]);
+            AuditLog::log($auditAction, 'Order', $order->id, null, ['reason' => $reason]);
         });
-
-        return response()->json([
-            'message' => 'Payment has been rejected and student course access has been revoked.',
-            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
-        ]);
     }
 
-    /**
-     * Update order status arbitrarily (paid, failed, pending) and manage enrollment accordingly.
-     */
-    public function updateStatus(Request $request, Order $order): JsonResponse
+    protected function applyPendingOrder(Order $order, ?string $reason = null): void
     {
-        $validated = $request->validate([
-            'payment_status' => ['required', 'string', 'in:paid,failed,pending'],
-            'order_status' => ['nullable', 'string', 'in:pending,processing,completed,cancelled'],
-            'reason' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        $newPaymentStatus = $validated['payment_status'];
-
-        if ($newPaymentStatus === 'paid') {
-            if ($order->payment_status === Order::PAYMENT_PAID) {
-                return response()->json([
-                    'message' => 'This order is already verified and marked as paid.',
-                    'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
-                ]);
-            }
-            return $this->confirmPayment($request, $order);
-        }
-
-        if ($newPaymentStatus === 'failed') {
-            return $this->rejectPayment($request, $order);
-        }
-
-        // newPaymentStatus === 'pending'
-        DB::transaction(function () use ($order, $validated) {
+        DB::transaction(function () use ($order, $reason) {
             $order->update([
                 'payment_status' => Order::PAYMENT_PENDING,
                 'order_status' => Order::ORDER_PENDING,
-                'notes' => $validated['reason'] ?? 'Order status set back to pending verification.',
+                'notes' => ($reason !== null && trim($reason) !== '') ? trim($reason) : 'Order status set back to pending verification.',
             ]);
 
             if ($order->latestPayment) {
@@ -641,7 +770,7 @@ class OrderController extends Controller
                     'status' => Payment::STATUS_PENDING,
                     'verified_by' => null,
                     'verified_at' => null,
-                    'notes' => $validated['reason'] ?? null,
+                    'notes' => ($reason !== null && trim($reason) !== '') ? trim($reason) : null,
                 ]);
             }
 
@@ -654,13 +783,8 @@ class OrderController extends Controller
             // Reverse awarded points
             $this->reverseAwardedPoints($order);
 
-            AuditLog::log('payment_set_pending', 'Order', $order->id, null, ['reason' => $validated['reason'] ?? null]);
+            AuditLog::log('payment_set_pending', 'Order', $order->id, null, ['reason' => $reason]);
         });
-
-        return response()->json([
-            'message' => 'Order status set to pending and student course access has been revoked.',
-            'order' => $order->fresh(['user', 'course', 'items.course', 'latestPayment']),
-        ]);
     }
 
     /**
