@@ -8,6 +8,8 @@ use App\Models\Course;
 use App\Models\CourseBundle;
 use App\Models\Enrollment;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\CoursePurchaseSmsService;
 use Illuminate\Http\JsonResponse;
@@ -278,6 +280,11 @@ class AdminManualEnrollmentController extends Controller
             'course_id' => ['nullable', 'integer'],
             'user_ids' => ['required', 'array', 'min:1'],
             'user_ids.*' => ['required', 'exists:users,id'],
+            'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'user_amounts' => ['nullable', 'array'],
+            'user_amounts.*' => ['nullable', 'numeric', 'min:0'],
+            'payment_method' => ['nullable', 'string', 'in:manual_admin,manual_cash,manual_bkash,manual_nagad,manual_rocket,manual_bank,free'],
+            'transaction_ref' => ['nullable', 'string', 'max:100'],
             'send_sms' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -295,24 +302,41 @@ class AdminManualEnrollmentController extends Controller
         $userIds = array_unique($validated['user_ids']);
         $sendSms = $request->boolean('send_sms', false);
         $notes = $validated['notes'] ?? 'Manual enrollment by admin';
+        $hasPaidAmount = array_key_exists('paid_amount', $validated) && $validated['paid_amount'] !== null && $validated['paid_amount'] !== '';
+        $defaultPaidAmountOverride = $hasPaidAmount ? round((float) $validated['paid_amount'], 2) : null;
+        $userAmounts = $validated['user_amounts'] ?? [];
+        $paymentMethod = $validated['payment_method'] ?? 'manual_admin';
+        $transactionRefInput = isset($validated['transaction_ref']) && trim($validated['transaction_ref']) !== ''
+            ? trim($validated['transaction_ref'])
+            : null;
 
         $enrolled = [];
         $alreadyEnrolled = [];
         $failed = [];
         $targetTitle = '';
+        $totalRevenueAdded = 0.0;
 
         if ($targetType === 'bundle') {
             $bundle = CourseBundle::with('courses')->findOrFail($targetId);
             $targetTitle = $bundle->title;
+            $bundleOriginalPrice = (float) ($bundle->regular_price ?? 0);
+            $bundleDefaultPrice = (float) ($bundle->sale_price ?? $bundle->regular_price ?? 0);
 
             DB::transaction(function () use (
                 $bundle,
+                $bundleOriginalPrice,
+                $bundleDefaultPrice,
                 $userIds,
+                $defaultPaidAmountOverride,
+                $userAmounts,
+                $paymentMethod,
+                $transactionRefInput,
                 $sendSms,
                 $notes,
                 &$enrolled,
                 &$alreadyEnrolled,
-                &$failed
+                &$failed,
+                &$totalRevenueAdded
             ) {
                 foreach ($userIds as $userId) {
                     try {
@@ -337,6 +361,13 @@ class AdminManualEnrollmentController extends Controller
                             continue;
                         }
 
+                        $paidAmount = (array_key_exists($userId, $userAmounts) && $userAmounts[$userId] !== null && $userAmounts[$userId] !== '')
+                            ? round((float) $userAmounts[$userId], 2)
+                            : ($defaultPaidAmountOverride !== null ? $defaultPaidAmountOverride : $bundleDefaultPrice);
+
+                        $discountAmount = max(0, round($bundleOriginalPrice - $paidAmount, 2));
+                        $effectiveMethod = $paidAmount <= 0 && $paymentMethod === 'manual_admin' ? 'free' : $paymentMethod;
+
                         // 1. Create paid Order for Bundle
                         $orderNumber = 'MAN-' . now()->format('ymd') . '-' . strtoupper(Str::random(5));
                         $order = Order::create([
@@ -344,17 +375,35 @@ class AdminManualEnrollmentController extends Controller
                             'user_id' => $user->id,
                             'course_id' => null,
                             'bundle_id' => $bundle->id,
-                            'original_price' => $bundle->regular_price ?? 0,
-                            'discount_amount' => 0,
-                            'final_amount' => $bundle->sale_price ?? $bundle->regular_price ?? 0,
+                            'original_price' => $bundleOriginalPrice,
+                            'discount_amount' => $discountAmount,
+                            'final_amount' => $paidAmount,
                             'payment_status' => Order::PAYMENT_PAID,
                             'order_status' => Order::ORDER_COMPLETED,
-                            'payment_method' => 'manual_admin',
+                            'payment_method' => $effectiveMethod,
                             'notes' => $notes . ' (Bundle Manual Enrollment by Admin #' . auth()->id() . ')',
+                        ]);
+
+                        Payment::create([
+                            'order_id' => $order->id,
+                            'transaction_ref' => $transactionRefInput ?? $orderNumber,
+                            'sender_phone' => $user->phone ?? null,
+                            'amount' => $paidAmount,
+                            'payment_method' => $effectiveMethod,
+                            'status' => Payment::STATUS_APPROVED,
+                            'verified_by' => auth()->id(),
+                            'verified_at' => now(),
+                            'notes' => $notes,
                         ]);
 
                         // 2. Enroll into ALL courses included in the Bundle
                         foreach ($bundle->courses as $bundleCourse) {
+                            OrderItem::create([
+                                'order_id' => $order->id,
+                                'course_id' => $bundleCourse->id,
+                                'price' => (float) ($bundleCourse->effective_price ?? $bundleCourse->price ?? 0),
+                            ]);
+
                             Enrollment::updateOrCreate(
                                 [
                                     'user_id' => $user->id,
@@ -374,6 +423,8 @@ class AdminManualEnrollmentController extends Controller
                             'user_id' => $user->id,
                             'bundle_id' => $bundle->id,
                             'order_number' => $order->order_number,
+                            'paid_amount' => $paidAmount,
+                            'payment_method' => $effectiveMethod,
                             'courses_count' => $bundle->courses->count(),
                         ]);
 
@@ -386,12 +437,14 @@ class AdminManualEnrollmentController extends Controller
                             }
                         }
 
+                        $totalRevenueAdded += $paidAmount;
                         $enrolled[] = [
                             'id' => $user->id,
                             'name' => $user->name,
                             'phone' => $user->phone,
                             'email' => $user->email,
                             'order_number' => $order->order_number,
+                            'paid_amount' => $paidAmount,
                         ];
                     } catch (\Throwable $e) {
                         $failed[] = [
@@ -405,15 +458,24 @@ class AdminManualEnrollmentController extends Controller
             // Single Course Enrollment
             $course = Course::findOrFail($targetId);
             $targetTitle = $course->title;
+            $courseOriginalPrice = (float) ($course->price ?? 0);
+            $courseDefaultPrice = (float) ($course->sale_price ?? $course->price ?? 0);
 
             DB::transaction(function () use (
                 $course,
+                $courseOriginalPrice,
+                $courseDefaultPrice,
                 $userIds,
+                $defaultPaidAmountOverride,
+                $userAmounts,
+                $paymentMethod,
+                $transactionRefInput,
                 $sendSms,
                 $notes,
                 &$enrolled,
                 &$alreadyEnrolled,
-                &$failed
+                &$failed,
+                &$totalRevenueAdded
             ) {
                 foreach ($userIds as $userId) {
                     try {
@@ -426,7 +488,7 @@ class AdminManualEnrollmentController extends Controller
                         // Check if already actively enrolled
                         $existing = Enrollment::where('user_id', $user->id)
                             ->where('course_id', $course->id)
-                            ->where('status', Enrollment::STATUS_ACTIVE)
+                            ->activeValid()
                             ->first();
 
                         if ($existing) {
@@ -438,6 +500,13 @@ class AdminManualEnrollmentController extends Controller
                             continue;
                         }
 
+                        $paidAmount = (array_key_exists($userId, $userAmounts) && $userAmounts[$userId] !== null && $userAmounts[$userId] !== '')
+                            ? round((float) $userAmounts[$userId], 2)
+                            : ($defaultPaidAmountOverride !== null ? $defaultPaidAmountOverride : $courseDefaultPrice);
+
+                        $discountAmount = max(0, round($courseOriginalPrice - $paidAmount, 2));
+                        $effectiveMethod = $paidAmount <= 0 && $paymentMethod === 'manual_admin' ? 'free' : $paymentMethod;
+
                         // 1. Create paid Order
                         $orderNumber = 'MAN-' . now()->format('ymd') . '-' . strtoupper(Str::random(5));
                         $order = Order::create([
@@ -445,13 +514,31 @@ class AdminManualEnrollmentController extends Controller
                             'user_id' => $user->id,
                             'course_id' => $course->id,
                             'bundle_id' => null,
-                            'original_price' => $course->price ?? 0,
-                            'discount_amount' => 0,
-                            'final_amount' => $course->sale_price ?? $course->price ?? 0,
+                            'original_price' => $courseOriginalPrice,
+                            'discount_amount' => $discountAmount,
+                            'final_amount' => $paidAmount,
                             'payment_status' => Order::PAYMENT_PAID,
                             'order_status' => Order::ORDER_COMPLETED,
-                            'payment_method' => 'manual_admin',
+                            'payment_method' => $effectiveMethod,
                             'notes' => $notes . ' (Course Manual Enrollment by Admin #' . auth()->id() . ')',
+                        ]);
+
+                        OrderItem::create([
+                            'order_id' => $order->id,
+                            'course_id' => $course->id,
+                            'price' => $paidAmount,
+                        ]);
+
+                        Payment::create([
+                            'order_id' => $order->id,
+                            'transaction_ref' => $transactionRefInput ?? $orderNumber,
+                            'sender_phone' => $user->phone ?? null,
+                            'amount' => $paidAmount,
+                            'payment_method' => $effectiveMethod,
+                            'status' => Payment::STATUS_APPROVED,
+                            'verified_by' => auth()->id(),
+                            'verified_at' => now(),
+                            'notes' => $notes,
                         ]);
 
                         // 2. Create or activate Enrollment
@@ -473,6 +560,8 @@ class AdminManualEnrollmentController extends Controller
                             'user_id' => $user->id,
                             'course_id' => $course->id,
                             'order_number' => $order->order_number,
+                            'paid_amount' => $paidAmount,
+                            'payment_method' => $effectiveMethod,
                         ]);
 
                         // 4. Send SMS if requested
@@ -484,12 +573,14 @@ class AdminManualEnrollmentController extends Controller
                             }
                         }
 
+                        $totalRevenueAdded += $paidAmount;
                         $enrolled[] = [
                             'id' => $user->id,
                             'name' => $user->name,
                             'phone' => $user->phone,
                             'email' => $user->email,
                             'order_number' => $order->order_number,
+                            'paid_amount' => $paidAmount,
                         ];
                     } catch (\Throwable $e) {
                         $failed[] = [
@@ -512,6 +603,7 @@ class AdminManualEnrollmentController extends Controller
             'enrolled_count' => count($enrolled),
             'already_enrolled_count' => count($alreadyEnrolled),
             'failed_count' => count($failed),
+            'total_revenue_added' => round($totalRevenueAdded, 2),
             'enrolled' => $enrolled,
             'already_enrolled' => $alreadyEnrolled,
             'failed' => $failed,
@@ -525,7 +617,10 @@ class AdminManualEnrollmentController extends Controller
     {
         $perPage = (int) $request->input('per_page', 20);
 
-        $orders = Order::where('payment_method', 'manual_admin')
+        $orders = Order::where(function ($q) {
+                $q->where('order_number', 'like', 'MAN-%')
+                  ->orWhere('payment_method', 'manual_admin');
+            })
             ->with([
                 'user:id,name,phone,email',
                 'course:id,title,slug,thumbnail',

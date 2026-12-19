@@ -28,8 +28,11 @@ import {
     Shield,
     Package,
     Tag,
-    X
+    X,
+    Wallet,
+    Receipt
 } from 'lucide-react';
+import { formatBDT } from '../../api/client';
 
 export interface TargetOption {
     id: number;
@@ -112,7 +115,11 @@ export const AdminManualEnrollmentPage: React.FC = () => {
     // Queued students for enrollment
     const [queuedStudents, setQueuedStudents] = useState<UserCandidate[]>([]);
 
-    // Enrollment options
+    // Enrollment options & payment accounting
+    const [paidAmount, setPaidAmount] = useState<string>('0');
+    const [studentAmounts, setStudentAmounts] = useState<Record<number, string>>({});
+    const [paymentMethod, setPaymentMethod] = useState<string>('manual_cash');
+    const [transactionRef, setTransactionRef] = useState<string>('');
     const [sendSms, setSendSms] = useState(true);
     const [enrollmentNotes, setEnrollmentNotes] = useState('');
     const [enrolling, setEnrolling] = useState(false);
@@ -128,6 +135,7 @@ export const AdminManualEnrollmentPage: React.FC = () => {
         enrolled_count: number;
         already_enrolled_count: number;
         failed_count: number;
+        total_revenue_added?: number;
         enrolled: any[];
         already_enrolled: any[];
         failed: any[];
@@ -143,6 +151,15 @@ export const AdminManualEnrollmentPage: React.FC = () => {
     useEffect(() => {
         fetchTargets();
     }, []);
+
+    // Sync default paid amount when selected course/bundle changes
+    useEffect(() => {
+        if (selectedTarget) {
+            setPaidAmount(String(selectedTarget.price ?? 0));
+            setStudentAmounts({});
+            setPaymentMethod((selectedTarget.price ?? 0) > 0 ? 'manual_cash' : 'free');
+        }
+    }, [selectedTarget?.id, selectedTarget?.type]);
 
     // Fetch history when activeView changes to history
     useEffect(() => {
@@ -289,6 +306,11 @@ export const AdminManualEnrollmentPage: React.FC = () => {
     // Remove candidate from queue
     const handleRemoveFromQueue = (userId: number) => {
         setQueuedStudents((prev) => prev.filter((s) => s.id !== userId));
+        setStudentAmounts((prev) => {
+            const copy = { ...prev };
+            delete copy[userId];
+            return copy;
+        });
     };
 
     // Clear entire queue
@@ -296,9 +318,26 @@ export const AdminManualEnrollmentPage: React.FC = () => {
         if (queuedStudents.length === 0) return;
         if (window.confirm('Are you sure you want to remove all students from the list?')) {
             setQueuedStudents([]);
+            setStudentAmounts({});
             setUnmatchedPhones([]);
         }
     };
+
+    const getStudentEffectivePaidAmount = (userId: number): number => {
+        const override = studentAmounts[userId];
+        if (override !== undefined && override !== '') {
+            const parsed = parseFloat(override);
+            return Number.isNaN(parsed) ? 0 : Math.max(0, parsed);
+        }
+        const base = parseFloat(paidAmount);
+        return Number.isNaN(base) ? 0 : Math.max(0, base);
+    };
+
+    const readyStudentsList = queuedStudents.filter((s) => !s.is_enrolled);
+    const totalRevenueToAdd = readyStudentsList.reduce(
+        (sum, s) => sum + getStudentEffectivePaidAmount(s.id),
+        0
+    );
 
     // Perform enrollment
     const handleEnrollSubmit = async () => {
@@ -324,8 +363,19 @@ export const AdminManualEnrollmentPage: React.FC = () => {
             return;
         }
 
+        const parsedDefaultAmount = paidAmount.trim() === '' ? 0 : parseFloat(paidAmount);
+        if (Number.isNaN(parsedDefaultAmount) || parsedDefaultAmount < 0) {
+            alert('Please enter a valid paid amount (0 or greater).');
+            return;
+        }
+
+        const userAmountsPayload: Record<number, number> = {};
+        for (const s of readyStudents) {
+            userAmountsPayload[s.id] = getStudentEffectivePaidAmount(s.id);
+        }
+
         const typeLabel = selectedTarget.type === 'bundle' ? 'bundle' : 'course';
-        let confirmMsg = `Do you want to manually enroll ${readyStudents.length} student(s) into "${selectedTarget.title}" ${typeLabel}?`;
+        let confirmMsg = `Do you want to manually enroll ${readyStudents.length} student(s) into "${selectedTarget.title}" ${typeLabel}?\n\nTotal amount to be added to accounts: ${formatBDT(totalRevenueToAdd)}`;
         if (selectedTarget.type === 'bundle') {
             confirmMsg += `\n(Students will receive full access to all ${selectedTarget.courses_count || selectedTarget.courses?.length || ''} courses in this bundle)`;
         }
@@ -342,14 +392,20 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                 target_id: selectedTarget.id,
                 course_id: selectedTarget.id, // fallback backwards compatibility
                 user_ids: readyStudents.map((s) => s.id),
+                paid_amount: parsedDefaultAmount,
+                user_amounts: userAmountsPayload,
+                payment_method: paymentMethod,
+                transaction_ref: transactionRef.trim() || undefined,
                 send_sms: sendSms,
                 notes: enrollmentNotes.trim() || undefined
             });
 
             setEnrollResult(data);
             setQueuedStudents([]);
+            setStudentAmounts({});
             setBulkPhonesInput('');
             setUnmatchedPhones([]);
+            setTransactionRef('');
             setEnrollmentNotes('');
             // refresh targets
             fetchTargets();
@@ -1005,7 +1061,7 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                                                     <th className="py-2.5 px-3">#</th>
                                                     <th className="py-2.5 px-3">Student</th>
                                                     <th className="py-2.5 px-3">Phone</th>
-                                                    <th className="py-2.5 px-3">Email</th>
+                                                    <th className="py-2.5 px-3">Paid Amount (Tk)</th>
                                                     <th className="py-2.5 px-3">Status</th>
                                                     <th className="py-2.5 px-3 text-right">Remove</th>
                                                 </tr>
@@ -1019,15 +1075,43 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                                                                 <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 text-white font-bold text-[10px] flex items-center justify-center shrink-0">
                                                                     {cand.name.charAt(0).toUpperCase()}
                                                                 </div>
-                                                                <span className="font-bold text-slate-900 dark:text-white">
-                                                                    {cand.name}
-                                                                </span>
+                                                                <div>
+                                                                    <div className="font-bold text-slate-900 dark:text-white">
+                                                                        {cand.name}
+                                                                    </div>
+                                                                    {cand.email && (
+                                                                        <div className="text-[10px] text-slate-400">{cand.email}</div>
+                                                                    )}
+                                                                </div>
                                                             </div>
                                                         </td>
                                                         <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300">
                                                             {cand.phone || '—'}
                                                         </td>
-                                                        <td className="py-3 px-3 text-slate-500">{cand.email || '—'}</td>
+                                                        <td className="py-3 px-3">
+                                                            {cand.is_enrolled ? (
+                                                                <span className="text-slate-400 text-[11px]">—</span>
+                                                            ) : (
+                                                                <div className="relative w-28">
+                                                                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">
+                                                                        ৳
+                                                                    </span>
+                                                                    <input
+                                                                        type="number"
+                                                                        min={0}
+                                                                        step="any"
+                                                                        value={studentAmounts[cand.id] ?? paidAmount}
+                                                                        onChange={(e) =>
+                                                                            setStudentAmounts((prev) => ({
+                                                                                ...prev,
+                                                                                [cand.id]: e.target.value,
+                                                                            }))
+                                                                        }
+                                                                        className="w-full pl-6 pr-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </td>
                                                         <td className="py-3 px-3">
                                                             {cand.is_enrolled ? (
                                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
@@ -1059,9 +1143,110 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                                 )}
                             </div>
 
-                            {/* ENROLLMENT OPTIONS & CONFIRM BUTTON */}
+                            {/* ENROLLMENT PAYMENT & OPTIONS & CONFIRM BUTTON */}
                             {queuedStudents.length > 0 && (
-                                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xs">
+                                <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 space-y-5 shadow-xs">
+                                    {/* Paid Amount & Accounting Panel */}
+                                    <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 space-y-4">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <Wallet className="w-5 h-5 text-emerald-600" />
+                                                <div>
+                                                    <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                                                        Payment &amp; Accounts Entry
+                                                    </h4>
+                                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                        Enter the exact amount paid by the student. This amount will automatically be added to your Accounts / Revenue &amp; Orders.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-xs font-black text-emerald-700 dark:text-emerald-400 shrink-0">
+                                                Accounts Total: +{formatBDT(totalRevenueToAdd)}
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                                    Amount Paid per Student (Tk) *
+                                                </label>
+                                                <div className="relative">
+                                                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">
+                                                        ৳
+                                                    </span>
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        step="any"
+                                                        value={paidAmount}
+                                                        onChange={(e) => {
+                                                            setPaidAmount(e.target.value);
+                                                            setStudentAmounts({});
+                                                        }}
+                                                        placeholder="0"
+                                                        className="w-full pl-8 pr-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-extrabold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                                                    />
+                                                </div>
+                                                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPaidAmount(String(selectedTarget.price ?? 0));
+                                                            setStudentAmounts({});
+                                                        }}
+                                                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer"
+                                                    >
+                                                        Course Fee ({formatBDT(selectedTarget.price ?? 0)})
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPaidAmount('0');
+                                                            setStudentAmounts({});
+                                                            setPaymentMethod('free');
+                                                        }}
+                                                        className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-amber-400 hover:text-amber-700 cursor-pointer"
+                                                    >
+                                                        Free (৳0)
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                                    Payment Method
+                                                </label>
+                                                <select
+                                                    value={paymentMethod}
+                                                    onChange={(e) => setPaymentMethod(e.target.value)}
+                                                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                                                >
+                                                    <option value="manual_cash">Cash (Office / Hand-to-Hand)</option>
+                                                    <option value="manual_bkash">bKash (Manual)</option>
+                                                    <option value="manual_nagad">Nagad (Manual)</option>
+                                                    <option value="manual_rocket">Rocket (Manual)</option>
+                                                    <option value="manual_bank">Bank Transfer</option>
+                                                    <option value="manual_admin">Admin Direct</option>
+                                                    <option value="free">Free / Scholarship (৳0)</option>
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1">
+                                                    <Receipt className="w-3.5 h-3.5 text-slate-400" />
+                                                    <span>TrxID / Receipt No (Optional)</span>
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={transactionRef}
+                                                    onChange={(e) => setTransactionRef(e.target.value)}
+                                                    placeholder="e.g. CASH-102 or bKash TrxID"
+                                                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-semibold text-slate-800 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
                                             <label className="flex items-center gap-2.5 cursor-pointer">
@@ -1097,11 +1282,19 @@ export const AdminManualEnrollmentPage: React.FC = () => {
 
                                     {/* Action Button */}
                                     <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                        <div className="text-xs text-slate-600 dark:text-slate-400">
-                                            Total eligible students to enroll:{' '}
-                                            <strong className="text-sky-600 font-extrabold">
-                                                {queuedStudents.filter((s) => !s.is_enrolled).length}
-                                            </strong>
+                                        <div className="text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
+                                            <div>
+                                                Total eligible students to enroll:{' '}
+                                                <strong className="text-sky-600 font-extrabold">
+                                                    {readyStudentsList.length}
+                                                </strong>
+                                            </div>
+                                            <div>
+                                                Total revenue adding to accounts:{' '}
+                                                <strong className="text-emerald-600 font-extrabold">
+                                                    {formatBDT(totalRevenueToAdd)}
+                                                </strong>
+                                            </div>
                                         </div>
 
                                         <button
@@ -1175,6 +1368,7 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                                         <th className="py-2.5 px-3">Order No</th>
                                         <th className="py-2.5 px-3">Student</th>
                                         <th className="py-2.5 px-3">Item (Course/Bundle)</th>
+                                        <th className="py-2.5 px-3">Paid Amount</th>
                                         <th className="py-2.5 px-3">Remarks / Note</th>
                                         <th className="py-2.5 px-3">Date & Time</th>
                                         <th className="py-2.5 px-3">Status</th>
@@ -1213,6 +1407,14 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                                                         <span className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
                                                             {title}
                                                         </span>
+                                                    </div>
+                                                </td>
+                                                <td className="py-3 px-3">
+                                                    <div className="font-black text-emerald-700 dark:text-emerald-400">
+                                                        {formatBDT(item.final_amount || 0)}
+                                                    </div>
+                                                    <div className="text-[10px] uppercase font-bold text-slate-400">
+                                                        {(item.payment_method || 'manual').replace('manual_', '')}
                                                     </div>
                                                 </td>
                                                 <td className="py-3 px-3 text-slate-600 dark:text-slate-400 text-[11px]">
@@ -1258,17 +1460,23 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                         </div>
 
                         {/* Breakdown summary */}
-                        <div className="grid grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-center">
                             <div>
-                                <div className="text-xs text-slate-400">Newly Enrolled</div>
+                                <div className="text-[11px] text-slate-400">Enrolled</div>
                                 <div className="text-lg font-black text-emerald-600">{enrollResult.enrolled_count}</div>
                             </div>
                             <div>
-                                <div className="text-xs text-slate-400">Already Enrolled</div>
+                                <div className="text-[11px] text-slate-400">Added to Accounts</div>
+                                <div className="text-lg font-black text-sky-600">
+                                    {formatBDT(enrollResult.total_revenue_added ?? 0)}
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-[11px] text-slate-400">Already Enrolled</div>
                                 <div className="text-lg font-black text-amber-600">{enrollResult.already_enrolled_count}</div>
                             </div>
                             <div>
-                                <div className="text-xs text-slate-400">Failed</div>
+                                <div className="text-[11px] text-slate-400">Failed</div>
                                 <div className="text-lg font-black text-rose-600">{enrollResult.failed_count}</div>
                             </div>
                         </div>
@@ -1283,10 +1491,15 @@ export const AdminManualEnrollmentPage: React.FC = () => {
                                     {enrollResult.enrolled.map((en, idx) => (
                                         <div
                                             key={idx}
-                                            className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 flex items-center justify-between text-xs"
+                                            className="p-2 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 flex items-center justify-between text-xs gap-2"
                                         >
-                                            <span className="font-bold text-slate-800 dark:text-slate-200">{en.name}</span>
-                                            <span className="font-mono text-slate-500">{en.phone || en.order_number}</span>
+                                            <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{en.name}</span>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 text-emerald-700 font-bold text-[11px]">
+                                                    {formatBDT(en.paid_amount ?? 0)}
+                                                </span>
+                                                <span className="font-mono text-slate-500 text-[11px]">{en.phone || en.order_number}</span>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>
