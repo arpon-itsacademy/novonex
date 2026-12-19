@@ -128,6 +128,15 @@ class CourseBuilderController extends Controller
                     \Log::warning('Could not add video_provider column to lessons: ' . $e->getMessage());
                 }
             }
+            if (!Schema::hasColumn('lessons', 'duration_seconds')) {
+                try {
+                    Schema::table('lessons', function ($table) {
+                        $table->unsignedInteger('duration_seconds')->nullable()->after('duration_minutes');
+                    });
+                } catch (\Throwable $e) {
+                    \Log::warning('Could not add duration_seconds column to lessons: ' . $e->getMessage());
+                }
+            }
             if (Schema::hasColumn('lessons', 'video_url')) {
                 try {
                     \DB::statement("ALTER TABLE lessons MODIFY COLUMN video_url TEXT NULL");
@@ -195,6 +204,7 @@ class CourseBuilderController extends Controller
             'video_provider' => ['nullable', 'string', 'in:youtube,vdocipher'],
             'video_url' => ['nullable', 'string', 'max:5000'],
             'duration_minutes' => ['nullable', 'integer', 'min:0'],
+            'duration_seconds' => ['nullable', 'integer', 'min:0'],
             'is_preview' => ['nullable', 'boolean'],
             'status' => ['required', 'in:draft,published'],
         ]);
@@ -212,6 +222,13 @@ class CourseBuilderController extends Controller
 
         $maxSort = $section->lessons()->max('sort_order') ?? 0;
 
+        $durationSeconds = array_key_exists('duration_seconds', $validated) && $validated['duration_seconds'] !== null
+            ? (int) $validated['duration_seconds']
+            : ((int) ($validated['duration_minutes'] ?? 0)) * 60;
+        $durationMinutes = array_key_exists('duration_seconds', $validated) && $validated['duration_seconds'] !== null
+            ? (int) floor($durationSeconds / 60)
+            : (int) ($validated['duration_minutes'] ?? 0);
+
         $lessonData = [
             'course_id' => $section->course_id,
             'section_id' => $section->id,
@@ -219,11 +236,15 @@ class CourseBuilderController extends Controller
             'slug' => Str::slug($validated['title']) . '-' . Str::random(4),
             'content' => $validated['content'] ?? null,
             'video_url' => $videoUrl,
-            'duration_minutes' => (int) ($validated['duration_minutes'] ?? 0),
+            'duration_minutes' => $durationMinutes,
             'is_preview' => (bool) ($validated['is_preview'] ?? false),
             'status' => $validated['status'],
             'sort_order' => $maxSort + 1,
         ];
+
+        if (Schema::hasColumn('lessons', 'duration_seconds')) {
+            $lessonData['duration_seconds'] = $durationSeconds;
+        }
 
         if (Schema::hasColumn('lessons', 'video_provider')) {
             $lessonData['video_provider'] = $videoProvider;
@@ -255,6 +276,7 @@ class CourseBuilderController extends Controller
             'video_provider' => ['nullable', 'string', 'in:youtube,vdocipher'],
             'video_url' => ['nullable', 'string', 'max:5000'],
             'duration_minutes' => ['nullable', 'integer', 'min:0'],
+            'duration_seconds' => ['nullable', 'integer', 'min:0'],
             'is_preview' => ['nullable', 'boolean'],
             'status' => ['required', 'in:draft,published'],
             'section_id' => ['nullable', 'exists:course_sections,id'],
@@ -270,15 +292,26 @@ class CourseBuilderController extends Controller
             }
         }
 
+        $durationSeconds = array_key_exists('duration_seconds', $validated) && $validated['duration_seconds'] !== null
+            ? (int) $validated['duration_seconds']
+            : ((int) ($validated['duration_minutes'] ?? 0)) * 60;
+        $durationMinutes = array_key_exists('duration_seconds', $validated) && $validated['duration_seconds'] !== null
+            ? (int) floor($durationSeconds / 60)
+            : (int) ($validated['duration_minutes'] ?? 0);
+
         $lessonData = [
             'title' => $validated['title'],
             'content' => $validated['content'] ?? null,
             'video_url' => $videoUrl,
-            'duration_minutes' => (int) ($validated['duration_minutes'] ?? 0),
+            'duration_minutes' => $durationMinutes,
             'is_preview' => (bool) ($validated['is_preview'] ?? false),
             'status' => $validated['status'],
             'section_id' => $validated['section_id'] ?? $lesson->section_id,
         ];
+
+        if (Schema::hasColumn('lessons', 'duration_seconds')) {
+            $lessonData['duration_seconds'] = $durationSeconds;
+        }
 
         if (Schema::hasColumn('lessons', 'video_provider')) {
             $lessonData['video_provider'] = $videoProvider;

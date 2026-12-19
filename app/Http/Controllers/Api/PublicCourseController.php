@@ -138,7 +138,7 @@ class PublicCourseController extends Controller
                       ->where('is_active', true);
                 },
                 'sections.lessons' => function ($q) {
-                    $q->select('id', 'course_id', 'section_id', 'title', 'slug', 'duration_minutes', 'is_preview', 'sort_order')
+                    $q->select('id', 'course_id', 'section_id', 'title', 'slug', 'duration_minutes', 'duration_seconds', 'is_preview', 'sort_order')
                       ->orderBy('sort_order');
                 },
             ])

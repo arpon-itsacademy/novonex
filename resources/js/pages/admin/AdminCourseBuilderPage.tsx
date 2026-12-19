@@ -48,6 +48,7 @@ import {
     KeyRound
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
+import { formatLessonDuration, getLessonDurationParts } from '../../utils/duration';
 
 export interface CourseActionButton {
     id: string;
@@ -183,7 +184,9 @@ export const AdminCourseBuilderPage: React.FC = () => {
     const [lessonContent, setLessonContent] = useState('');
     const [lessonVideoProvider, setLessonVideoProvider] = useState<'youtube' | 'vdocipher'>('youtube');
     const [lessonVideoUrl, setLessonVideoUrl] = useState('');
-    const [lessonDuration, setLessonDuration] = useState('0');
+    const [lessonHours, setLessonHours] = useState('0');
+    const [lessonMinutes, setLessonMinutes] = useState('0');
+    const [lessonSeconds, setLessonSeconds] = useState('0');
     const [lessonIsPreview, setLessonIsPreview] = useState(false);
     const [lessonStatus, setLessonStatus] = useState<'draft' | 'published'>('published');
 
@@ -958,7 +961,9 @@ export const AdminCourseBuilderPage: React.FC = () => {
         setLessonContent('');
         setLessonVideoProvider('youtube');
         setLessonVideoUrl('');
-        setLessonDuration('0');
+        setLessonHours('0');
+        setLessonMinutes('0');
+        setLessonSeconds('0');
         setLessonIsPreview(false);
         setLessonStatus('published');
         // Reset VdoCipher states
@@ -984,7 +989,10 @@ export const AdminCourseBuilderPage: React.FC = () => {
             /^[a-f0-9]{32}$/i.test(rawUrl.trim());
         setLessonVideoProvider(isVdo ? 'vdocipher' : 'youtube');
         setLessonVideoUrl(rawUrl);
-        setLessonDuration(String(lesson.duration_minutes || '0'));
+        const parts = getLessonDurationParts(lesson.duration_seconds, lesson.duration_minutes);
+        setLessonHours(String(parts.hours));
+        setLessonMinutes(String(parts.minutes));
+        setLessonSeconds(String(parts.seconds));
         setLessonIsPreview(Boolean(lesson.is_preview));
         setLessonStatus(lesson.status);
 
@@ -1208,12 +1216,18 @@ export const AdminCourseBuilderPage: React.FC = () => {
             }
         }
 
+        const parsedHours = Math.max(0, parseInt(lessonHours, 10) || 0);
+        const parsedMinutes = Math.max(0, parseInt(lessonMinutes, 10) || 0);
+        const parsedSeconds = Math.max(0, parseInt(lessonSeconds, 10) || 0);
+        const totalDurationSeconds = (parsedHours * 3600) + (parsedMinutes * 60) + parsedSeconds;
+
         const payload = {
             title: lessonTitle,
             content: lessonContent,
             video_provider: lessonVideoProvider,
             video_url: cleanVideoUrl,
-            duration_minutes: parseInt(lessonDuration, 10) || 0,
+            duration_minutes: Math.floor(totalDurationSeconds / 60),
+            duration_seconds: totalDurationSeconds,
             is_preview: lessonIsPreview,
             status: lessonStatus,
         };
@@ -1838,7 +1852,7 @@ export const AdminCourseBuilderPage: React.FC = () => {
                                                             )}
                                                         </div>
                                                         <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
-                                                            <span>Duration: {lesson.duration_minutes} mins</span>
+                                                            <span className="tabular-nums">Duration: {formatLessonDuration(lesson.duration_seconds, lesson.duration_minutes)}</span>
                                                             {lesson.attachments && lesson.attachments.length > 0 && (
                                                                 <button
                                                                     type="button"
@@ -4707,14 +4721,55 @@ export const AdminCourseBuilderPage: React.FC = () => {
                         )}
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-700 mb-1">Lesson Duration (Minutes)</label>
-                            <input
-                                type="number"
-                                min={0}
-                                value={lessonDuration}
-                                onChange={(e) => setLessonDuration(e.target.value)}
-                                className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-[#25a2ee]"
-                            />
+                            <div className="flex items-center justify-between mb-1.5">
+                                <label className="block text-xs font-bold text-slate-700">
+                                    Lesson Duration (Hour / Min / Sec)
+                                </label>
+                                <span className="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md tabular-nums">
+                                    {formatLessonDuration(
+                                        (Math.max(0, parseInt(lessonHours, 10) || 0) * 3600) +
+                                        (Math.max(0, parseInt(lessonMinutes, 10) || 0) * 60) +
+                                        Math.max(0, parseInt(lessonSeconds, 10) || 0)
+                                    )}
+                                </span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2.5">
+                                <div>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Hours</label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={lessonHours}
+                                        onChange={(e) => setLessonHours(e.target.value)}
+                                        placeholder="0"
+                                        className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#25a2ee]"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Minutes</label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={59}
+                                        value={lessonMinutes}
+                                        onChange={(e) => setLessonMinutes(e.target.value)}
+                                        placeholder="0"
+                                        className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#25a2ee]"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Seconds</label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={59}
+                                        value={lessonSeconds}
+                                        onChange={(e) => setLessonSeconds(e.target.value)}
+                                        placeholder="0"
+                                        className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#25a2ee]"
+                                    />
+                                </div>
+                            </div>
                         </div>
                     </div>
 

@@ -137,6 +137,7 @@ export interface Lesson {
     video_provider?: 'youtube' | 'vdocipher' | null;
     video_url?: string | null;
     duration_minutes: number;
+    duration_seconds?: number | null;
     is_preview: boolean;
     status: 'draft' | 'published';
     sort_order: number;

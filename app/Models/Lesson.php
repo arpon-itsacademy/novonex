@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Lesson extends Model
@@ -18,6 +20,7 @@ class Lesson extends Model
         'video_provider',
         'video_url',
         'duration_minutes',
+        'duration_seconds',
         'is_preview',
         'status',
         'sort_order',
@@ -25,12 +28,23 @@ class Lesson extends Model
 
     protected $casts = [
         'duration_minutes' => 'integer',
+        'duration_seconds' => 'integer',
         'is_preview' => 'boolean',
         'sort_order' => 'integer',
     ];
 
     public static function booted(): void
     {
+        if (Schema::hasTable('lessons') && ! Schema::hasColumn('lessons', 'duration_seconds')) {
+            try {
+                Schema::table('lessons', function (Blueprint $table) {
+                    $table->unsignedInteger('duration_seconds')->nullable()->after('duration_minutes');
+                });
+            } catch (\Throwable $e) {
+                // Column already exists or restricted
+            }
+        }
+
         static::creating(function (self $lesson): void {
             if (empty($lesson->slug)) {
                 $lesson->slug = Str::slug($lesson->title);

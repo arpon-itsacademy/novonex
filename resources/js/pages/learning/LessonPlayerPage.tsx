@@ -34,6 +34,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSettings } from '../../context/SettingsContext';
 import { usePointReward } from '../../context/PointRewardContext';
 import { PlyrVideoPlayer } from '../../components/shared/PlyrVideoPlayer';
+import { formatLessonDuration } from '../../utils/duration';
 
 export const LessonPlayerPage: React.FC = () => {
     const { courseId, lessonId } = useParams<{ courseId: string; lessonId?: string }>();
@@ -1658,8 +1659,8 @@ export const LessonPlayerPage: React.FC = () => {
                                                     )}
                                                     <span className="truncate">{l.title}</span>
                                                 </div>
-                                                <span className={`text-[10px] shrink-0 ${isCurrent ? 'text-sky-100' : 'text-slate-500'}`}>
-                                                    {l.duration_minutes}m
+                                                <span className={`text-[10px] shrink-0 tabular-nums ${isCurrent ? 'text-sky-100' : 'text-slate-500'}`}>
+                                                    {formatLessonDuration(l.duration_seconds, l.duration_minutes)}
                                                 </span>
                                             </Link>
                                         );

@@ -5,6 +5,7 @@ import { Course } from '../../types';
 import { MathView } from '../../components/shared/MathView';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { formatLessonDuration } from '../../utils/duration';
 import { 
     BookOpen, 
     Users, 
@@ -340,8 +341,8 @@ export const CourseDetailsPage: React.FC = () => {
                                                                                     <ArrowRight className="w-3.5 h-3.5" />
                                                                                 </span>
                                                                             )}
-                                                                            <span className="text-xs text-slate-400">
-                                                                                {lesson.duration_minutes} mins
+                                                                            <span className="text-xs text-slate-400 tabular-nums">
+                                                                                {formatLessonDuration(lesson.duration_seconds, lesson.duration_minutes)}
                                                                             </span>
                                                                         </div>
                                                                     </Link>
@@ -372,8 +373,8 @@ export const CourseDetailsPage: React.FC = () => {
                                                                             <Lock className="w-3 h-3" />
                                                                             Locked
                                                                         </span>
-                                                                        <span className="text-xs text-slate-400">
-                                                                            {lesson.duration_minutes} mins
+                                                                        <span className="text-xs text-slate-400 tabular-nums">
+                                                                            {formatLessonDuration(lesson.duration_seconds, lesson.duration_minutes)}
                                                                         </span>
                                                                     </div>
                                                                 </div>
