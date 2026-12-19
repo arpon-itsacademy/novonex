@@ -162,6 +162,11 @@ export const LessonPlayerPage: React.FC = () => {
                     }
                 })
                 .catch((err: any) => {
+                    if (err.response?.data?.is_expired) {
+                        alert(err.response?.data?.message || 'Your access to this course has expired.');
+                        navigate('/student/my-courses', { replace: true });
+                        return;
+                    }
                     const slug = err.response?.data?.course_slug;
                     if (slug) {
                         navigate(`/courses/${slug}`, { replace: true });

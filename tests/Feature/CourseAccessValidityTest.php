@@ -179,5 +179,96 @@ class CourseAccessValidityTest extends TestCase
 
         $this->getJson("/api/learning/{$course->id}/lessons/{$lesson->id}")
             ->assertStatus(403);
+
+        $this->postJson("/api/learning/lessons/{$lesson->id}/progress")
+            ->assertStatus(403)
+            ->assertJsonPath('is_expired', true);
+    }
+
+    public function test_admin_can_set_exact_expiry_datetime_and_access_is_revoked_after_deadline(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $futureDeadline = now()->addDays(15)->startOfMinute();
+
+        $createRes = $this->postJson('/api/admin/courses', [
+            'title' => 'Fixed Deadline Course',
+            'price' => 0,
+            'status' => Course::STATUS_PUBLISHED,
+            'access_expires_at' => $futureDeadline->toIso8601String(),
+        ]);
+
+        $createRes->assertStatus(201);
+        $courseId = $createRes->json('course.id');
+        $course = Course::findOrFail($courseId);
+
+        $this->assertNotNull($course->access_expires_at);
+        $this->assertEquals($futureDeadline->timestamp, $course->access_expires_at->timestamp);
+        $this->assertNull($course->access_duration_days);
+
+        $section = CourseSection::create([
+            'course_id' => $course->id,
+            'title' => 'Section 1',
+            'sort_order' => 1,
+        ]);
+
+        $lesson = Lesson::create([
+            'course_id' => $course->id,
+            'section_id' => $section->id,
+            'title' => 'Deadline Lesson',
+            'slug' => 'deadline-lesson',
+            'is_preview' => false,
+            'status' => 'published',
+            'sort_order' => 1,
+        ]);
+
+        // Student enrolls before deadline -> has active access
+        Sanctum::actingAs($this->student);
+        $this->postJson("/api/courses/{$courseId}/enroll-free")->assertStatus(201);
+
+        $enrollment = Enrollment::where('user_id', $this->student->id)
+            ->where('course_id', $courseId)
+            ->firstOrFail();
+
+        $this->assertEquals($futureDeadline->timestamp, $enrollment->expires_at->timestamp);
+        $this->assertTrue($this->student->isEnrolledIn($courseId));
+
+        $this->getJson('/api/student/my-courses')
+            ->assertStatus(200)
+            ->assertJsonPath('0.is_expired', false);
+
+        $this->getJson("/api/learning/{$courseId}/lessons/{$lesson->id}")
+            ->assertStatus(200);
+
+        // Admin moves the deadline to the past -> access immediately revoked
+        Sanctum::actingAs($this->admin);
+        $pastDeadline = now()->subMinutes(5)->startOfMinute();
+
+        $this->putJson("/api/admin/courses/{$courseId}", [
+            'title' => 'Fixed Deadline Course',
+            'price' => 0,
+            'status' => Course::STATUS_PUBLISHED,
+            'access_expires_at' => $pastDeadline->toIso8601String(),
+        ])->assertStatus(200);
+
+        $enrollment->refresh();
+        $this->assertEquals($pastDeadline->timestamp, $enrollment->expires_at->timestamp);
+        $this->assertFalse($this->student->isEnrolledIn($courseId));
+
+        Sanctum::actingAs($this->student);
+
+        $this->getJson('/api/student/my-courses')
+            ->assertStatus(200)
+            ->assertJsonPath('0.is_expired', true);
+
+        $this->getJson("/api/learning/{$courseId}/first-lesson")
+            ->assertStatus(403)
+            ->assertJsonPath('is_expired', true);
+
+        $this->getJson("/api/learning/{$courseId}/lessons/{$lesson->id}")
+            ->assertStatus(403);
+
+        $this->postJson("/api/learning/lessons/{$lesson->id}/progress")
+            ->assertStatus(403);
     }
 }

@@ -40,10 +40,10 @@ class NexPilotStudentController extends Controller
             ], 404);
         }
 
-        // Check enrollment & NexPilot permission
+        // Check enrollment & NexPilot permission (excluding expired enrollments)
         $enrollment = Enrollment::where('user_id', $user->id)
             ->where('course_id', $course->id)
-            ->where('status', Enrollment::STATUS_ACTIVE)
+            ->activeValid()
             ->first();
 
         $hasAccess = (bool) (
@@ -136,10 +136,10 @@ class NexPilotStudentController extends Controller
         $hasAccess = (bool) (
             $user->isAdmin() ||
             $user->isTeacher() ||
-            ((float)$topic->pilot->price <= 0 && Enrollment::where('user_id', $user->id)->where('course_id', $topic->pilot->course_id)->where('status', Enrollment::STATUS_ACTIVE)->exists()) ||
+            ((float)$topic->pilot->price <= 0 && Enrollment::where('user_id', $user->id)->where('course_id', $topic->pilot->course_id)->activeValid()->exists()) ||
             Enrollment::where('user_id', $user->id)
                 ->where('course_id', $topic->pilot->course_id)
-                ->where('status', Enrollment::STATUS_ACTIVE)
+                ->activeValid()
                 ->where('has_nexpilot', true)
                 ->exists()
         );
@@ -183,10 +183,10 @@ class NexPilotStudentController extends Controller
         $hasAccess = (bool) (
             $user->isAdmin() ||
             $user->isTeacher() ||
-            ((float)$pilot->price <= 0 && Enrollment::where('user_id', $user->id)->where('course_id', $pilot->course_id)->where('status', Enrollment::STATUS_ACTIVE)->exists()) ||
+            ((float)$pilot->price <= 0 && Enrollment::where('user_id', $user->id)->where('course_id', $pilot->course_id)->activeValid()->exists()) ||
             Enrollment::where('user_id', $user->id)
                 ->where('course_id', $pilot->course_id)
-                ->where('status', Enrollment::STATUS_ACTIVE)
+                ->activeValid()
                 ->where('has_nexpilot', true)
                 ->exists()
         );

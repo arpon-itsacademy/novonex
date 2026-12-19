@@ -26,9 +26,9 @@ class RoutineController extends Controller
 
         $user = $request->user();
 
-        // 1. Get enrolled courses of the student
+        // 1. Get enrolled courses of the student (excluding expired enrollments)
         $enrolledCourseIds = Enrollment::where('user_id', $user->id)
-            ->where('status', Enrollment::STATUS_ACTIVE)
+            ->activeValid()
             ->pluck('course_id')
             ->toArray();
 

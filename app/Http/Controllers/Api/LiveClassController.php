@@ -181,9 +181,9 @@ class LiveClassController extends Controller
     {
         $user = $request->user();
 
-        // Get enrolled course IDs
+        // Get enrolled course IDs (excluding expired enrollments)
         $enrolledCourseIds = Enrollment::where('user_id', $user->id)
-            ->where('status', Enrollment::STATUS_ACTIVE)
+            ->activeValid()
             ->pluck('course_id')
             ->toArray();
 
@@ -228,15 +228,12 @@ class LiveClassController extends Controller
         $user = $request->user();
         $course = $liveClass->course;
 
-        // Check enrollment or admin/teacher
-        $isEnrolled = Enrollment::where('user_id', $user->id)
-            ->where('course_id', $course->id)
-            ->where('status', Enrollment::STATUS_ACTIVE)
-            ->exists();
+        // Check active non-expired enrollment or admin/teacher
+        $isEnrolled = $user->isEnrolledIn($course->id);
 
         if (!$isEnrolled && !$user->isAdmin() && !$course->isAssignedTeacher($user->id)) {
             return response()->json([
-                'message' => 'You must be enrolled in the course to attend this live class.',
+                'message' => 'You must have active access to this course to attend this live class.',
             ], 403);
         }
 
@@ -278,14 +275,11 @@ class LiveClassController extends Controller
         $user = $request->user();
         $course = $liveClass->course;
 
-        $isEnrolled = Enrollment::where('user_id', $user->id)
-            ->where('course_id', $course->id)
-            ->where('status', Enrollment::STATUS_ACTIVE)
-            ->exists();
+        $isEnrolled = $user->isEnrolledIn($course->id);
 
         if (!$isEnrolled && !$user->isAdmin() && !$course->isAssignedTeacher($user->id)) {
             return response()->json([
-                'message' => 'Course enrollment required to post comments.',
+                'message' => 'Active course access required to post comments.',
             ], 403);
         }
 

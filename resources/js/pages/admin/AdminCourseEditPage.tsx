@@ -37,6 +37,22 @@ const DEFAULT_FEATURES = [
     'Lifetime course access from any device',
 ];
 
+const toLocalDateTimeInputValue = (isoString?: string | null): string => {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const addDaysEndOfDayLocal = (days: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(23, 59, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
 export const AdminCourseEditPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const isEdit = Boolean(id);
@@ -58,6 +74,8 @@ export const AdminCourseEditPage: React.FC = () => {
     const [newFeatureText, setNewFeatureText] = useState('');
     const [fakeEnrollmentCount, setFakeEnrollmentCount] = useState<string>('0');
     const [classStartsAt, setClassStartsAt] = useState<string>('');
+    const [accessMode, setAccessMode] = useState<'date' | 'days' | 'lifetime'>('lifetime');
+    const [accessExpiresAt, setAccessExpiresAt] = useState<string>('');
     const [accessDurationDays, setAccessDurationDays] = useState<string>('');
 
     // Coupon, Countdown & How-to-Buy
@@ -187,7 +205,19 @@ export const AdminCourseEditPage: React.FC = () => {
             }
             setFakeEnrollmentCount(c.fake_enrollment_count ? String(c.fake_enrollment_count) : '0');
             setClassStartsAt(c.class_starts_at || '');
-            setAccessDurationDays(c.access_duration_days ? String(c.access_duration_days) : '');
+            if (c.access_expires_at) {
+                setAccessMode('date');
+                setAccessExpiresAt(toLocalDateTimeInputValue(c.access_expires_at));
+                setAccessDurationDays('');
+            } else if (c.access_duration_days) {
+                setAccessMode('days');
+                setAccessDurationDays(String(c.access_duration_days));
+                setAccessExpiresAt('');
+            } else {
+                setAccessMode('lifetime');
+                setAccessExpiresAt('');
+                setAccessDurationDays('');
+            }
             setShowCouponTimer(Boolean(c.show_coupon_timer));
             setCouponCode(c.coupon_code || '');
             setCouponDiscountText(c.coupon_discount_text || '');
@@ -212,10 +242,26 @@ export const AdminCourseEditPage: React.FC = () => {
             return;
         }
 
-        const parsedDuration = accessDurationDays.trim() ? parseInt(accessDurationDays.trim(), 10) : null;
-        if (parsedDuration !== null && (isNaN(parsedDuration) || parsedDuration < 1)) {
-            setError('Course Access Validity must be at least 1 day (or leave blank for lifetime access).');
-            return;
+        let parsedDuration: number | null = null;
+        let parsedExpiresAtIso: string | null = null;
+
+        if (accessMode === 'date') {
+            if (!accessExpiresAt.trim()) {
+                setError('Please select the course access end date and time (or choose Lifetime Access).');
+                return;
+            }
+            const dt = new Date(accessExpiresAt);
+            if (isNaN(dt.getTime())) {
+                setError('Please enter a valid access expiry date and time.');
+                return;
+            }
+            parsedExpiresAtIso = dt.toISOString();
+        } else if (accessMode === 'days') {
+            parsedDuration = accessDurationDays.trim() ? parseInt(accessDurationDays.trim(), 10) : null;
+            if (parsedDuration === null || isNaN(parsedDuration) || parsedDuration < 1) {
+                setError('Course Access Validity must be at least 1 day (or choose Lifetime Access).');
+                return;
+            }
         }
 
         setSaving(true);
@@ -236,6 +282,7 @@ export const AdminCourseEditPage: React.FC = () => {
                 fake_enrollment_count: parseInt(fakeEnrollmentCount, 10) || 0,
                 class_starts_at: classStartsAt.trim() || null,
                 access_duration_days: parsedDuration,
+                access_expires_at: parsedExpiresAtIso,
                 show_coupon_timer: showCouponTimer,
                 coupon_code: couponCode.trim() ? couponCode.trim().toUpperCase() : null,
                 coupon_discount_text: couponDiscountText.trim() || null,
@@ -593,84 +640,173 @@ export const AdminCourseEditPage: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Course Access Validity Duration */}
+                    {/* Course Access Validity & Expiry Date/Time */}
                     <div className="p-5 rounded-2xl bg-sky-50/50 border border-sky-200/80 space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                                 <Clock className="w-5 h-5 text-sky-600" />
                                 <div>
                                     <h3 className="text-sm font-bold text-slate-800">
-                                        Course Access Validity (Student Timer)
+                                        Course Access Expiry Date &amp; Time (Student Timer)
                                     </h3>
                                     <p className="text-xs text-slate-500">
-                                        Set how many days students keep access after enrolling. A live countdown timer appears under their course card in My Courses.
+                                        Set the exact date and time when access ends. After this time, students will automatically lose access to the course.
                                     </p>
                                 </div>
                             </div>
                             <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
-                                accessDurationDays.trim()
+                                accessMode === 'date'
                                     ? 'bg-sky-100 text-sky-700'
+                                    : accessMode === 'days'
+                                    ? 'bg-indigo-100 text-indigo-700'
                                     : 'bg-emerald-100 text-emerald-700'
                             }`}>
-                                {accessDurationDays.trim() ? `${accessDurationDays.trim()} Days Validity` : 'Lifetime Access'}
+                                {accessMode === 'date'
+                                    ? 'Fixed End Date & Time'
+                                    : accessMode === 'days'
+                                    ? `${accessDurationDays.trim() || '0'} Days from Enroll`
+                                    : 'Lifetime Access'}
                             </span>
                         </div>
 
-                        <div className="space-y-3">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                                    Access Valid For (Days) — Leave empty for Lifetime Access
-                                </label>
-                                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-                                    <div className="relative flex-1 max-w-xs">
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            max={36500}
-                                            value={accessDurationDays}
-                                            onChange={(e) => setAccessDurationDays(e.target.value)}
-                                            placeholder="e.g. 90 (Days)"
-                                            className="w-full px-4 py-2.5 pr-16 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-sky-500"
-                                        />
-                                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                                            Days
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {[30, 60, 90, 180, 365].map((days) => (
-                                            <button
-                                                key={days}
-                                                type="button"
-                                                onClick={() => setAccessDurationDays(String(days))}
-                                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                                                    accessDurationDays === String(days)
-                                                        ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
-                                                        : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
-                                                }`}
-                                            >
-                                                {days}d
-                                            </button>
-                                        ))}
-                                        <button
-                                            type="button"
-                                            onClick={() => setAccessDurationDays('')}
-                                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                                                !accessDurationDays.trim()
-                                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                                                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
-                                            }`}
-                                        >
-                                            Lifetime
-                                        </button>
-                                    </div>
-                                </div>
-                                <p className="text-[11px] text-slate-500 mt-1.5">
-                                    {accessDurationDays.trim()
-                                        ? `Students will see a live countdown ("${accessDurationDays.trim()} days, hours, minutes remaining") under this course card in My Courses.`
-                                        : 'Currently set to Lifetime Access (no expiration timer).'}
-                                </p>
-                            </div>
+                        {/* Mode Selector */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setAccessMode('date')}
+                                className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                    accessMode === 'date'
+                                        ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:border-sky-300'
+                                }`}
+                            >
+                                <Calendar className="w-3.5 h-3.5" />
+                                <span>Set Expiry Date &amp; Time</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setAccessMode('days')}
+                                className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                    accessMode === 'days'
+                                        ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:border-sky-300'
+                                }`}
+                            >
+                                <Clock className="w-3.5 h-3.5" />
+                                <span>Valid Days (Per Student)</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setAccessMode('lifetime');
+                                    setAccessExpiresAt('');
+                                    setAccessDurationDays('');
+                                }}
+                                className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                    accessMode === 'lifetime'
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                                }`}
+                            >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Lifetime Access</span>
+                            </button>
                         </div>
+
+                        {accessMode === 'date' && (
+                            <div className="space-y-3 pt-1">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                        <Calendar className="w-3.5 h-3.5 text-sky-600" />
+                                        <span>Access End Date &amp; Time *</span>
+                                    </label>
+                                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                                        <input
+                                            type="datetime-local"
+                                            value={accessExpiresAt}
+                                            onChange={(e) => setAccessExpiresAt(e.target.value)}
+                                            className="flex-1 max-w-xs px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                                        />
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {[
+                                                { label: '+7d', days: 7 },
+                                                { label: '+30d', days: 30 },
+                                                { label: '+90d', days: 90 },
+                                                { label: '+6m', days: 180 },
+                                                { label: '+1y', days: 365 },
+                                            ].map((preset) => (
+                                                <button
+                                                    key={preset.label}
+                                                    type="button"
+                                                    onClick={() => setAccessExpiresAt(addDaysEndOfDayLocal(preset.days))}
+                                                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-white text-slate-600 border-slate-200 hover:border-sky-400 hover:text-sky-700 transition cursor-pointer"
+                                                >
+                                                    {preset.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <p className="text-[11px] text-slate-600 mt-2">
+                                        {accessExpiresAt && !isNaN(new Date(accessExpiresAt).getTime())
+                                            ? `Students will see a live countdown timer on My Courses until ${new Date(accessExpiresAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}. After that date & time, their access to lessons, videos, live classes, and AI tutor will automatically expire.`
+                                            : 'Pick the exact date and time when student access to this course should end.'}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {accessMode === 'days' && (
+                            <div className="space-y-3 pt-1">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                        Access Valid For (Days from Student Enrollment Date)
+                                    </label>
+                                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                                        <div className="relative flex-1 max-w-xs">
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={36500}
+                                                value={accessDurationDays}
+                                                onChange={(e) => setAccessDurationDays(e.target.value)}
+                                                placeholder="e.g. 90 (Days)"
+                                                className="w-full px-4 py-2.5 pr-16 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                                            />
+                                            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                                                Days
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {[30, 60, 90, 180, 365].map((days) => (
+                                                <button
+                                                    key={days}
+                                                    type="button"
+                                                    onClick={() => setAccessDurationDays(String(days))}
+                                                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                                                        accessDurationDays === String(days)
+                                                            ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                                                            : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
+                                                    }`}
+                                                >
+                                                    {days}d
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 mt-1.5">
+                                        {accessDurationDays.trim()
+                                            ? `Each student gets ${accessDurationDays.trim()} days of access starting from the moment they enroll.`
+                                            : 'Enter how many days each student keeps access after enrolling.'}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {accessMode === 'lifetime' && (
+                            <p className="text-[11px] text-emerald-700 bg-white/80 border border-emerald-200/70 rounded-xl px-3.5 py-2.5 font-medium">
+                                Lifetime Access is active — students will never lose access to this course.
+                            </p>
+                        )}
                     </div>
 
                     {/* Coupon, Countdown & How to Buy Video */}

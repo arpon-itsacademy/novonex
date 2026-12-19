@@ -98,14 +98,9 @@ class LessonReviewController extends Controller
         $courseId = (int) $course->id;
         $isEnrolled = false;
         try {
-            $isEnrolled = $user->isEnrolledIn($courseId)
-                || Enrollment::where('user_id', $user->id)->where('course_id', $courseId)->where('status', Enrollment::STATUS_ACTIVE)->exists()
-                || Order::where('user_id', $user->id)->where('course_id', $courseId)->where('payment_status', Order::PAYMENT_PAID)->exists()
-                || Order::where('user_id', $user->id)->whereHas('items', function ($iq) use ($courseId) {
-                    $iq->where('course_id', $courseId);
-                })->where('payment_status', Order::PAYMENT_PAID)->exists();
+            $isEnrolled = $user->isEnrolledIn($courseId);
         } catch (\Throwable $e) {
-            $isEnrolled = true;
+            $isEnrolled = false;
         }
 
         $canReview = $isEnrolled || $lesson->is_preview || $user->isAdmin() || ($user->isTeacher() && $course->isAssignedTeacher($user->id));

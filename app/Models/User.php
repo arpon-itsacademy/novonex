@@ -265,7 +265,7 @@ class User extends Authenticatable
     public function isEnrolledIn(int $courseId): bool
     {
         $enrollment = $this->enrollments()
-            ->with('course:id,access_duration_days')
+            ->with('course:id,access_duration_days,access_expires_at')
             ->where('course_id', $courseId)
             ->where('status', Enrollment::STATUS_ACTIVE)
             ->first();

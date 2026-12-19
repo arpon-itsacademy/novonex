@@ -92,23 +92,24 @@ class EnrollmentController extends Controller
                 ->latest('last_accessed_at')
                 ->first();
 
+            $effectiveExpiresAt = $enrollment->getEffectiveExpiresAt();
+            $isExpired = $effectiveExpiresAt !== null && $effectiveExpiresAt->isPast();
+
             $pilot = $course->nexpilot;
             $hasActivePilot = (bool) ($pilot && $pilot->is_active);
             $pilotPrice = $pilot ? (float) $pilot->price : 0;
             $hasPilotAccess = (bool) (
                 $user->isAdmin() ||
                 $user->isTeacher() ||
-                ($hasActivePilot && ($pilotPrice <= 0 || $enrollment->has_nexpilot))
+                (!$isExpired && $hasActivePilot && ($pilotPrice <= 0 || $enrollment->has_nexpilot))
             );
-
-            $effectiveExpiresAt = $enrollment->getEffectiveExpiresAt();
-            $isExpired = $effectiveExpiresAt !== null && $effectiveExpiresAt->isPast();
 
             return [
                 'course' => $course,
                 'access_key' => $enrollment->getOrGenerateAccessKey(),
                 'enrolled_at' => $enrollment->enrolled_at,
                 'expires_at' => $effectiveExpiresAt ? $effectiveExpiresAt->toIso8601String() : null,
+                'access_expires_at' => $course->access_expires_at ? $course->access_expires_at->toIso8601String() : null,
                 'access_duration_days' => $course->access_duration_days,
                 'is_expired' => $isExpired,
                 'total_lessons' => $totalLessons,
@@ -302,6 +303,18 @@ class EnrollmentController extends Controller
     public function toggleProgress(Request $request, Lesson $lesson): JsonResponse
     {
         $user = $request->user();
+        $course = $lesson->course;
+
+        $canAccess = $user->isAdmin()
+            || ($course && $user->isTeacher() && $course->isAssignedTeacher($user->id))
+            || $user->isEnrolledIn($lesson->course_id);
+
+        if (! $canAccess) {
+            return response()->json([
+                'message' => 'Your access to this course has expired.',
+                'is_expired' => true,
+            ], 403);
+        }
 
         $progress = LessonProgress::firstOrNew([
             'user_id' => $user->id,

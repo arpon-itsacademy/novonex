@@ -9,6 +9,7 @@ use App\Models\TeacherProfile;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -114,6 +115,7 @@ class AdminCourseController extends Controller
             'fake_enrollment_count' => ['nullable', 'integer', 'min:0'],
             'class_starts_at' => ['nullable', 'string', 'max:100'],
             'access_duration_days' => ['nullable', 'integer', 'min:1', 'max:36500'],
+            'access_expires_at' => ['nullable', 'date'],
             'action_buttons' => ['nullable', 'array'],
             'enrolled_action_buttons' => ['nullable', 'array'],
             'coupon_code' => ['nullable', 'string', 'max:100'],
@@ -157,6 +159,14 @@ class AdminCourseController extends Controller
             }
             if (Schema::hasColumn('courses', 'access_duration_days')) {
                 $courseData['access_duration_days'] = ! empty($validated['access_duration_days']) ? (int) $validated['access_duration_days'] : null;
+            }
+            if (Schema::hasColumn('courses', 'access_expires_at')) {
+                $courseData['access_expires_at'] = ! empty($validated['access_expires_at'])
+                    ? Carbon::parse($validated['access_expires_at'])->utc()
+                    : null;
+                if ($courseData['access_expires_at'] !== null && Schema::hasColumn('courses', 'access_duration_days')) {
+                    $courseData['access_duration_days'] = null;
+                }
             }
             if (Schema::hasColumn('courses', 'action_buttons')) {
                 $courseData['action_buttons'] = $validated['action_buttons'] ?? null;
@@ -298,6 +308,7 @@ class AdminCourseController extends Controller
             'fake_enrollment_count' => ['nullable', 'integer', 'min:0'],
             'class_starts_at' => ['nullable', 'string', 'max:100'],
             'access_duration_days' => ['nullable', 'integer', 'min:1', 'max:36500'],
+            'access_expires_at' => ['nullable', 'date'],
             'action_buttons' => ['nullable', 'array'],
             'enrolled_action_buttons' => ['nullable', 'array'],
             'coupon_code' => ['nullable', 'string', 'max:100'],
@@ -335,9 +346,34 @@ class AdminCourseController extends Controller
             }
             $oldAccessDuration = $course->access_duration_days;
             $newAccessDuration = $oldAccessDuration;
+            $accessSettingsChanged = false;
+
             if (Schema::hasColumn('courses', 'access_duration_days') && array_key_exists('access_duration_days', $validated)) {
                 $newAccessDuration = ! empty($validated['access_duration_days']) ? (int) $validated['access_duration_days'] : null;
                 $updateData['access_duration_days'] = $newAccessDuration;
+                if ($newAccessDuration !== $oldAccessDuration) {
+                    $accessSettingsChanged = true;
+                }
+            }
+
+            $oldAccessExpiresAt = $course->access_expires_at;
+            $newAccessExpiresAt = $oldAccessExpiresAt;
+            if (Schema::hasColumn('courses', 'access_expires_at') && array_key_exists('access_expires_at', $validated)) {
+                $newAccessExpiresAt = ! empty($validated['access_expires_at'])
+                    ? Carbon::parse($validated['access_expires_at'])->utc()
+                    : null;
+                $updateData['access_expires_at'] = $newAccessExpiresAt;
+
+                if ($newAccessExpiresAt !== null && Schema::hasColumn('courses', 'access_duration_days')) {
+                    $newAccessDuration = null;
+                    $updateData['access_duration_days'] = null;
+                }
+
+                $oldTs = $oldAccessExpiresAt ? $oldAccessExpiresAt->timestamp : null;
+                $newTs = $newAccessExpiresAt ? $newAccessExpiresAt->timestamp : null;
+                if ($oldTs !== $newTs) {
+                    $accessSettingsChanged = true;
+                }
             }
             if (Schema::hasColumn('courses', 'action_buttons')) {
                 $updateData['action_buttons'] = array_key_exists('action_buttons', $validated) ? $validated['action_buttons'] : $course->action_buttons;
@@ -363,19 +399,21 @@ class AdminCourseController extends Controller
 
             $course->update($updateData);
 
-            if ($newAccessDuration !== $oldAccessDuration) {
+            if ($accessSettingsChanged) {
                 $activeEnrollments = $course->enrollments()
                     ->where('status', \App\Models\Enrollment::STATUS_ACTIVE)
                     ->get();
 
                 foreach ($activeEnrollments as $enrollment) {
-                    if ($newAccessDuration === null) {
-                        $enrollment->update(['expires_at' => null]);
-                    } else {
+                    if ($newAccessExpiresAt !== null) {
+                        $enrollment->update(['expires_at' => $newAccessExpiresAt->copy()]);
+                    } elseif ($newAccessDuration !== null) {
                         $baseDate = $enrollment->enrolled_at ?? $enrollment->created_at ?? now();
                         $enrollment->update([
                             'expires_at' => $baseDate->copy()->addDays($newAccessDuration),
                         ]);
+                    } else {
+                        $enrollment->update(['expires_at' => null]);
                     }
                 }
             }

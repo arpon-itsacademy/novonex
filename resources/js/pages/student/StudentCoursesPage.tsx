@@ -295,7 +295,7 @@ export const StudentCoursesPage: React.FC = () => {
                                                 </Link>
                                             </h3>
                                             
-                                            {item.has_nexpilot ? (
+                                            {!isAccessExpired && item.has_nexpilot ? (
                                                 <Link
                                                     to={`/student/courses/${course.id}/nexpilot`}
                                                     className="inline-flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white text-[11px] font-bold rounded-lg shadow-xs hover:from-sky-600 hover:to-sky-800 shrink-0 transition-all hover:scale-105"
@@ -304,7 +304,7 @@ export const StudentCoursesPage: React.FC = () => {
                                                     <Sparkles className="w-3 h-3 text-amber-300" />
                                                     <span>Pilot</span>
                                                 </Link>
-                                            ) : item.has_active_pilot ? (
+                                            ) : !isAccessExpired && item.has_active_pilot ? (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenUnlock(item)}
@@ -421,7 +421,7 @@ export const StudentCoursesPage: React.FC = () => {
                                             </Link>
                                         </div>
                                     )}
-                                    {course.enrolled_action_buttons && course.enrolled_action_buttons.length > 0 && (
+                                    {!isAccessExpired && course.enrolled_action_buttons && course.enrolled_action_buttons.length > 0 && (
                                         <div className="pt-3 border-t border-slate-100 space-y-2">
                                             {course.enrolled_action_buttons.some((b: any) => b.requires_access_key) && item.access_key && (
                                                 <div className="p-2.5 bg-gradient-to-r from-indigo-50/90 via-sky-50/70 to-indigo-50/90 rounded-xl border border-indigo-200/80 flex items-center justify-between gap-2 shadow-2xs">
@@ -499,7 +499,9 @@ export const StudentCoursesPage: React.FC = () => {
                                                         Course Access Expired
                                                     </p>
                                                     <p className="text-[10px] text-rose-600/80 dark:text-rose-400 truncate">
-                                                        Your access validity period has ended
+                                                        {item.expires_at
+                                                            ? `Ended on ${new Date(item.expires_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
+                                                            : 'Your access validity period has ended'}
                                                     </p>
                                                 </div>
                                             </div>
@@ -587,6 +589,14 @@ export const StudentCoursesPage: React.FC = () => {
                                                     </div>
                                                 </div>
                                             </div>
+
+                                            {item.expires_at && (
+                                                <p className={`text-[10px] font-semibold text-center ${
+                                                    isExpiringSoon ? 'text-amber-700/90 dark:text-amber-300/90' : 'text-slate-500 dark:text-slate-400'
+                                                }`}>
+                                                    Valid until {new Date(item.expires_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                                                </p>
+                                            )}
                                         </div>
                                     )
                                 ) : (

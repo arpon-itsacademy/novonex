@@ -77,6 +77,7 @@ export interface Course {
     fake_enrollment_count?: number;
     class_starts_at?: string | null;
     access_duration_days?: number | null;
+    access_expires_at?: string | null;
     is_enrolled?: boolean;
     action_buttons?: {
         id: string;

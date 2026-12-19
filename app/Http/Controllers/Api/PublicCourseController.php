@@ -106,7 +106,7 @@ class PublicCourseController extends Controller
         $enrolledCourseIds = [];
         if ($user) {
             $enrolledCourseIds = \App\Models\Enrollment::where('user_id', $user->id)
-                ->where('status', \App\Models\Enrollment::STATUS_ACTIVE)
+                ->activeValid()
                 ->pluck('course_id')
                 ->toArray();
 

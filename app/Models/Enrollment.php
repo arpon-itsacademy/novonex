@@ -49,9 +49,13 @@ class Enrollment extends Model
                     ? $enrollment->course
                     : Course::find($enrollment->course_id);
 
-                if ($course && $course->access_duration_days && (int) $course->access_duration_days > 0) {
-                    $enrollment->expires_at = Carbon::parse($enrollment->enrolled_at)
-                        ->addDays((int) $course->access_duration_days);
+                if ($course) {
+                    if ($course->access_expires_at !== null) {
+                        $enrollment->expires_at = $course->access_expires_at->copy();
+                    } elseif ($course->access_duration_days && (int) $course->access_duration_days > 0) {
+                        $enrollment->expires_at = Carbon::parse($enrollment->enrolled_at)
+                            ->addDays((int) $course->access_duration_days);
+                    }
                 }
             }
         });
@@ -67,9 +71,13 @@ class Enrollment extends Model
                     ? $enrollment->course
                     : Course::find($enrollment->course_id);
 
-                if ($course && $course->access_duration_days && (int) $course->access_duration_days > 0) {
-                    $enrollment->expires_at = Carbon::parse($enrollment->enrolled_at)
-                        ->addDays((int) $course->access_duration_days);
+                if ($course) {
+                    if ($course->access_expires_at !== null) {
+                        $enrollment->expires_at = $course->access_expires_at->copy();
+                    } elseif ($course->access_duration_days && (int) $course->access_duration_days > 0) {
+                        $enrollment->expires_at = Carbon::parse($enrollment->enrolled_at)
+                            ->addDays((int) $course->access_duration_days);
+                    }
                 }
             }
         });
@@ -116,13 +124,31 @@ class Enrollment extends Model
         return $this->belongsTo(NexPilot::class, 'nexpilot_id');
     }
 
+    public function scopeActiveValid($query)
+    {
+        return $query->where('status', self::STATUS_ACTIVE)
+            ->where(function ($q) {
+                $q->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
+            ->whereHas('course', function ($cq) {
+                $cq->whereNull('access_expires_at')
+                    ->orWhere('access_expires_at', '>', now());
+            });
+    }
+
     public function getEffectiveExpiresAt(): ?Carbon
     {
+        $course = $this->relationLoaded('course') ? $this->course : $this->course()->first();
+
+        if ($course && $course->access_expires_at !== null) {
+            return $course->access_expires_at;
+        }
+
         if ($this->expires_at !== null) {
             return $this->expires_at;
         }
 
-        $course = $this->relationLoaded('course') ? $this->course : $this->course()->first();
         if ($course && $course->access_duration_days && (int) $course->access_duration_days > 0) {
             $base = $this->enrolled_at ?? $this->created_at;
             return $base ? Carbon::parse($base)->addDays((int) $course->access_duration_days) : null;
