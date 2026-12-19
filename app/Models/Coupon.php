@@ -326,9 +326,20 @@ class Coupon extends Model
             'code' => $this->code,
             'title' => $this->title,
             'discount_type' => $this->discount_type,
-            'discount_amount' => $this->discount_amount,
-            'calculated_discount' => $discount,
-            'final_price' => max(0, $coursePrice - $discount),
+            'discount_amount' => (float) $this->discount_amount,
+            'per_product' => true,
+            'qualifying_courses_count' => 1,
+            'item_discounts' => [
+                [
+                    'course_id' => $course->id,
+                    'title' => $course->title,
+                    'price' => (float) $coursePrice,
+                    'discount' => (float) floor($discount),
+                    'final_price' => (float) floor(max(0, $coursePrice - $discount)),
+                ],
+            ],
+            'calculated_discount' => (float) floor($discount),
+            'final_price' => (float) floor(max(0, $coursePrice - $discount)),
             'message' => 'Coupon applied successfully!',
         ];
     }
@@ -428,11 +439,24 @@ class Coupon extends Model
             return ['valid' => false, 'message' => 'No qualifying items found in cart for this coupon.'];
         }
 
-        $qualifyingTotal = $qualifyingCourses->sum(function ($c) {
-            return (float) ($c->effective_price ?? $c->price ?? 0);
-        });
+        // Calculate discount per qualifying product (both fixed/flat and percentage apply to each item individually)
+        $itemDiscounts = [];
+        $totalDiscount = 0.0;
 
-        $discount = $this->calculateDiscount($qualifyingTotal);
+        foreach ($qualifyingCourses as $course) {
+            $itemPrice = (float) ($course->effective_price ?? $course->price ?? 0);
+            $itemDiscount = $this->calculateDiscount($itemPrice);
+            $totalDiscount += $itemDiscount;
+            $itemDiscounts[] = [
+                'course_id' => $course->id,
+                'title' => $course->title,
+                'price' => $itemPrice,
+                'discount' => (float) floor($itemDiscount),
+                'final_price' => (float) floor(max(0, $itemPrice - $itemDiscount)),
+            ];
+        }
+
+        $discount = min($subtotal, (float) floor($totalDiscount));
 
         return [
             'valid' => true,
@@ -441,6 +465,9 @@ class Coupon extends Model
             'title' => $this->title,
             'discount_type' => $this->discount_type,
             'discount_amount' => (float) $this->discount_amount,
+            'per_product' => true,
+            'qualifying_courses_count' => $qualifyingCourses->count(),
+            'item_discounts' => $itemDiscounts,
             'calculated_discount' => (float) floor($discount),
             'final_price' => (float) floor(max(0, $subtotal - $discount)),
             'message' => 'Coupon applied successfully!',

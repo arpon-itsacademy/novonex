@@ -41,6 +41,8 @@ export interface AppliedCartCoupon {
     title: string;
     discount_type: 'fixed' | 'percentage';
     discount_amount: number;
+    per_product?: boolean;
+    qualifying_courses_count?: number;
     calculated_discount: number;
     final_price: number;
     message?: string;

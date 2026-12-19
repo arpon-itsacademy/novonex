@@ -1172,7 +1172,13 @@ export const CheckoutPage: React.FC = () => {
                                 <div className="flex justify-between text-amber-600 font-medium">
                                     <span className="flex items-center gap-1.5">
                                         <TicketPercent className="w-3.5 h-3.5 text-amber-600" />
-                                        <span>Coupon Discount ({appliedCoupon?.code})</span>
+                                        <span>
+                                            Coupon Discount ({appliedCoupon?.code}
+                                            {appliedCoupon?.qualifying_courses_count && appliedCoupon.qualifying_courses_count > 1
+                                                ? ` • ${appliedCoupon.qualifying_courses_count} products`
+                                                : ''}
+                                            )
+                                        </span>
                                     </span>
                                     <span className="font-semibold">- {formatBDT(couponDiscount)}</span>
                                 </div>

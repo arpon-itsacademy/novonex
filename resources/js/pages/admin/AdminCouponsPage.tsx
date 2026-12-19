@@ -771,21 +771,21 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                                             <td className="px-6 py-4">
                                                 {coupon.discount_type === 'percentage' ? (
                                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                                                        {coupon.discount_amount}% OFF
+                                                        {coupon.discount_amount}% OFF / product
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                                        {formatBDT(coupon.discount_amount)} FLAT
+                                                        {formatBDT(coupon.discount_amount)} FIXED / product
                                                     </span>
                                                 )}
                                                 {coupon.max_discount_amount && (
                                                     <div className="text-[10px] text-slate-400 mt-1">
-                                                        Max: {formatBDT(coupon.max_discount_amount)}
+                                                        Max / product: {formatBDT(coupon.max_discount_amount)}
                                                     </div>
                                                 )}
                                                 {coupon.min_order_amount && (
                                                     <div className="text-[10px] text-slate-400">
-                                                        Min course: {formatBDT(coupon.min_order_amount)}
+                                                        Min order: {formatBDT(coupon.min_order_amount)}
                                                     </div>
                                                 )}
                                             </td>
@@ -1036,14 +1036,14 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                                         onChange={(e) => setFormData(prev => ({ ...prev, discount_type: e.target.value as 'fixed' | 'percentage' }))}
                                         className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500 dark:text-white cursor-pointer"
                                     >
-                                        <option value="fixed">Flat Discount (Fixed Tk)</option>
-                                        <option value="percentage">Percentage Discount (%)</option>
+                                        <option value="fixed">Fixed Discount (Per Product - Tk)</option>
+                                        <option value="percentage">Percentage Discount (Per Product - %)</option>
                                     </select>
                                 </div>
 
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                                        {formData.discount_type === 'percentage' ? 'Discount Percentage (%)' : 'Discount Amount (Tk)'} <span className="text-rose-500">*</span>
+                                        {formData.discount_type === 'percentage' ? 'Discount Percentage per Product (%)' : 'Fixed Discount per Product (Tk)'} <span className="text-rose-500">*</span>
                                     </label>
                                     <input
                                         type="number"
@@ -1060,9 +1060,11 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                             </div>
 
                             {/* Default settings banner */}
-                            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 text-indigo-800 dark:text-indigo-300 text-xs">
-                                <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                                <span>This coupon automatically applies to all courses and has unlimited usage limit.</span>
+                            <div className="flex items-start gap-2 p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 text-indigo-800 dark:text-indigo-300 text-xs">
+                                <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                                <span>
+                                    <strong>Per-Product Discount:</strong> Both Fixed (Tk) and Percentage (%) discounts apply individually to each qualifying course in the cart.
+                                </span>
                             </div>
 
                             {/* 3. Advance Toggle Button */}
@@ -1090,7 +1092,7 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                                     {formData.discount_type === 'percentage' && (
                                         <div>
                                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                                Max Discount Cap (Tk)
+                                                Max Discount Cap per Product (Tk)
                                             </label>
                                             <input
                                                 type="number"

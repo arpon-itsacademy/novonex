@@ -469,7 +469,13 @@ export const CartPage: React.FC = () => {
                                         <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
                                             <span className="flex items-center gap-1">
                                                 <Ticket className="w-3.5 h-3.5" />
-                                                <span>Coupon ({appliedCoupon.code}):</span>
+                                                <span>
+                                                    Coupon ({appliedCoupon.code}
+                                                    {appliedCoupon.qualifying_courses_count && appliedCoupon.qualifying_courses_count > 1
+                                                        ? ` • ${appliedCoupon.qualifying_courses_count} products`
+                                                        : ''}
+                                                    ):
+                                                </span>
                                             </span>
                                             <span>- {formatBDT(couponDiscount)}</span>
                                         </div>
