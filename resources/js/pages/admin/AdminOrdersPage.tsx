@@ -20,7 +20,11 @@ import {
     Ban,
     RotateCcw,
     Loader2,
-    X
+    X,
+    Tag,
+    Gem,
+    Sparkles,
+    Users
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
@@ -360,7 +364,7 @@ export const AdminOrdersPage: React.FC = () => {
                         type="text"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search order number, student, phone, or course..."
+                        placeholder="Search order number, student, phone, coupon, or course..."
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-sky-500"
                     />
                     <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -609,7 +613,51 @@ export const AdminOrdersPage: React.FC = () => {
                                             </td>
 
                                             <td className="py-4 px-4">
-                                                <span className="font-bold text-slate-900">{formatBDT(order.final_amount)}</span>
+                                                <div className="font-bold text-slate-900">{formatBDT(order.final_amount)}</div>
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {order.coupon_code && (
+                                                        <span
+                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 font-mono text-[10px] font-bold"
+                                                            title={`Coupon ${order.coupon_code} (-${formatBDT(order.coupon_discount || 0)})`}
+                                                        >
+                                                            <Tag className="w-2.5 h-2.5 shrink-0" />
+                                                            <span>{order.coupon_code}</span>
+                                                            {(order.coupon_discount || 0) > 0 && (
+                                                                <span className="font-sans">(-{formatBDT(order.coupon_discount || 0)})</span>
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {((order.points_redeemed || 0) > 0 || (order.points_discount || 0) > 0) && (
+                                                        <span
+                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 text-[10px] font-bold"
+                                                            title={`Reward Points Redeemed: ${order.points_redeemed || 0} pts (-${formatBDT(order.points_discount || 0)})`}
+                                                        >
+                                                            <Gem className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                                                            <span>{order.points_redeemed || 0} pts</span>
+                                                            {(order.points_discount || 0) > 0 && (
+                                                                <span>(-{formatBDT(order.points_discount || 0)})</span>
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {order.affiliate_code && (order.affiliate_discount || 0) > 0 && (
+                                                        <span
+                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/80 font-mono text-[10px] font-bold"
+                                                            title={`Referral Code: ${order.affiliate_code} (-${formatBDT(order.affiliate_discount || 0)})`}
+                                                        >
+                                                            <Users className="w-2.5 h-2.5 shrink-0" />
+                                                            <span>{order.affiliate_code} (-{formatBDT(order.affiliate_discount || 0)})</span>
+                                                        </span>
+                                                    )}
+                                                    {(order.dynamic_offer_discount || 0) > 0 && (
+                                                        <span
+                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/80 text-[10px] font-bold"
+                                                            title={`Offer: ${order.dynamic_offer_title || 'Dynamic Offer'} (-${formatBDT(order.dynamic_offer_discount || 0)})`}
+                                                        >
+                                                            <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                                                            <span>Offer (-{formatBDT(order.dynamic_offer_discount || 0)})</span>
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
 
                                             <td className="py-4 px-4">
@@ -816,16 +864,95 @@ export const AdminOrdersPage: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Payment Breakdown */}
+                        {/* Payment & Discount Breakdown */}
                         <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                            <h4 className="font-bold text-slate-900 uppercase text-[11px] border-b border-slate-200/80 pb-1.5">
+                                Price &amp; Discount Breakdown
+                            </h4>
+
                             <div className="flex justify-between">
                                 <span className="text-slate-500">Regular Price:</span>
-                                <span>{formatBDT(viewOrder.original_price)}</span>
+                                <span className="font-semibold text-slate-800">{formatBDT(viewOrder.original_price)}</span>
                             </div>
-                            <div className="flex justify-between text-emerald-600">
-                                <span>Discount:</span>
-                                <span>- {formatBDT(viewOrder.discount_amount)}</span>
-                            </div>
+
+                            {(viewOrder.discount_amount || 0) > 0 && (
+                                <div className="flex justify-between text-emerald-600">
+                                    <span>Course Sale Discount:</span>
+                                    <span className="font-semibold">- {formatBDT(viewOrder.discount_amount)}</span>
+                                </div>
+                            )}
+
+                            {(viewOrder.coupon_code || (viewOrder.coupon_discount || 0) > 0) && (
+                                <div className="flex justify-between items-center text-indigo-700 bg-indigo-50/80 border border-indigo-200/70 rounded-xl px-2.5 py-1.5">
+                                    <span className="flex items-center gap-1.5 font-bold">
+                                        <Tag className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                                        <span>Coupon Used:</span>
+                                        {viewOrder.coupon_code && (
+                                            <span className="font-mono px-1.5 py-0.5 rounded bg-white border border-indigo-200 text-indigo-800 text-[11px]">
+                                                {viewOrder.coupon_code}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <span className="font-bold">- {formatBDT(viewOrder.coupon_discount || 0)}</span>
+                                </div>
+                            )}
+
+                            {((viewOrder.points_redeemed || 0) > 0 || (viewOrder.points_discount || 0) > 0) && (
+                                <div className="flex justify-between items-center text-amber-800 bg-amber-50/90 border border-amber-200/80 rounded-xl px-2.5 py-1.5">
+                                    <span className="flex items-center gap-1.5 font-bold">
+                                        <Gem className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                        <span>Reward Points Used:</span>
+                                        <span className="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 text-[11px]">
+                                            {viewOrder.points_redeemed || 0} pts
+                                        </span>
+                                    </span>
+                                    <span className="font-bold">- {formatBDT(viewOrder.points_discount || 0)}</span>
+                                </div>
+                            )}
+
+                            {(viewOrder.affiliate_code || (viewOrder.affiliate_discount || 0) > 0) && (
+                                <div className="flex justify-between items-center text-sky-800 bg-sky-50/80 border border-sky-200/70 rounded-xl px-2.5 py-1.5">
+                                    <span className="flex items-center gap-1.5 font-bold">
+                                        <Users className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                                        <span>Referral Code:</span>
+                                        {viewOrder.affiliate_code && (
+                                            <span className="font-mono px-1.5 py-0.5 rounded bg-white border border-sky-200 text-sky-800 text-[11px]">
+                                                {viewOrder.affiliate_code}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <span className="font-bold">- {formatBDT(viewOrder.affiliate_discount || 0)}</span>
+                                </div>
+                            )}
+
+                            {(viewOrder.dynamic_offer_title || (viewOrder.dynamic_offer_discount || 0) > 0) && (
+                                <div className="flex justify-between items-center text-purple-800 bg-purple-50/80 border border-purple-200/70 rounded-xl px-2.5 py-1.5">
+                                    <span className="flex items-center gap-1.5 font-bold min-w-0 pr-2">
+                                        <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                                        <span className="truncate">Offer: {viewOrder.dynamic_offer_title || 'Dynamic Offer'}</span>
+                                    </span>
+                                    <span className="font-bold shrink-0">- {formatBDT(viewOrder.dynamic_offer_discount || 0)}</span>
+                                </div>
+                            )}
+
+                            {(viewOrder.nexpilot_price || 0) > 0 && (
+                                <div className="flex justify-between text-slate-700">
+                                    <span>NexPilot AI Add-on:</span>
+                                    <span className="font-semibold">+ {formatBDT(viewOrder.nexpilot_price || 0)}</span>
+                                </div>
+                            )}
+
+                            {!viewOrder.coupon_code &&
+                                !(viewOrder.coupon_discount || 0) &&
+                                !(viewOrder.points_redeemed || 0) &&
+                                !(viewOrder.points_discount || 0) &&
+                                !viewOrder.affiliate_code &&
+                                !(viewOrder.dynamic_offer_discount || 0) && (
+                                    <div className="text-[11px] text-slate-400 italic">
+                                        No coupon, reward points, or promo discount applied.
+                                    </div>
+                                )}
+
                             <div className="flex justify-between font-bold text-slate-900 text-sm border-t border-slate-200 pt-2">
                                 <span>Final Payable:</span>
                                 <span className="text-sky-600">{formatBDT(viewOrder.final_amount)}</span>
@@ -923,6 +1050,35 @@ export const AdminOrdersPage: React.FC = () => {
                                 <span>Current Status:</span>
                                 {renderStatusBadge(editingOrder.payment_status)}
                             </div>
+
+                            {(editingOrder.coupon_code || (editingOrder.points_redeemed || 0) > 0 || (editingOrder.affiliate_discount || 0) > 0 || (editingOrder.dynamic_offer_discount || 0) > 0) && (
+                                <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-slate-200">
+                                    {editingOrder.coupon_code && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[10px] font-bold">
+                                            <Tag className="w-3 h-3" />
+                                            <span>Coupon: {editingOrder.coupon_code} (-{formatBDT(editingOrder.coupon_discount || 0)})</span>
+                                        </span>
+                                    )}
+                                    {(editingOrder.points_redeemed || 0) > 0 && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                            <Gem className="w-3 h-3 text-amber-600" />
+                                            <span>Points: {editingOrder.points_redeemed} pts (-{formatBDT(editingOrder.points_discount || 0)})</span>
+                                        </span>
+                                    )}
+                                    {editingOrder.affiliate_code && (editingOrder.affiliate_discount || 0) > 0 && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 font-mono text-[10px] font-bold">
+                                            <Users className="w-3 h-3" />
+                                            <span>Ref: {editingOrder.affiliate_code} (-{formatBDT(editingOrder.affiliate_discount || 0)})</span>
+                                        </span>
+                                    )}
+                                    {(editingOrder.dynamic_offer_discount || 0) > 0 && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">
+                                            <Sparkles className="w-3 h-3" />
+                                            <span>{editingOrder.dynamic_offer_title || 'Offer'} (-{formatBDT(editingOrder.dynamic_offer_discount || 0)})</span>
+                                        </span>
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         <div>
