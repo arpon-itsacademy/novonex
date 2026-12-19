@@ -34,10 +34,29 @@ export const StudentDashboardPage: React.FC = () => {
     const [ordersCount, setOrdersCount] = useState<number>(0);
     const [loading, setLoading] = useState(true);
     const [copiedId, setCopiedId] = useState(false);
+    const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
     useEffect(() => {
         fetchDashboardData();
     }, []);
+
+    useEffect(() => {
+        const hasTimedCourses = coursesData.some((c: any) => Boolean(c.expires_at));
+        if (!hasTimedCourses) return;
+        const interval = setInterval(() => setNowMs(Date.now()), 60000);
+        return () => clearInterval(interval);
+    }, [coursesData]);
+
+    const formatAccessRemaining = (item: any) => {
+        if (!item.expires_at) return { text: 'Lifetime Access', expired: false };
+        const diff = new Date(item.expires_at).getTime() - nowMs;
+        if (isNaN(diff)) return { text: 'Lifetime Access', expired: false };
+        if (diff <= 0 || item.is_expired) return { text: 'Access Expired', expired: true };
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const mins = Math.floor((diff / (1000 * 60)) % 60);
+        return { text: `${days}d ${hours}h ${mins}m left`, expired: false };
+    };
 
     const fetchDashboardData = async () => {
         try {
@@ -417,9 +436,17 @@ export const StudentDashboardPage: React.FC = () => {
                                             Enrolled: <span className="font-semibold text-slate-700">{enrolledDate}</span>
                                         </p>
                                         <div className="flex items-center justify-between pt-1">
-                                            <span className="text-[11px] font-bold text-slate-500">
-                                                Duration: <span className="font-semibold text-slate-700">3 months</span>
-                                            </span>
+                                            {(() => {
+                                                const accessInfo = formatAccessRemaining(item);
+                                                return (
+                                                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
+                                                        <Clock className={`w-3 h-3 ${accessInfo.expired ? 'text-rose-500' : 'text-[#25a2ee]'}`} />
+                                                        <span className={accessInfo.expired ? 'font-bold text-rose-600' : 'font-semibold text-slate-700'}>
+                                                            {accessInfo.text}
+                                                        </span>
+                                                    </span>
+                                                );
+                                            })()}
                                             <Link
                                                 to={playUrl}
                                                 className="px-3 py-1 bg-[#25a2ee] hover:bg-[#1f8ed1] text-white text-[11px] font-bold rounded-lg shadow-2xs flex items-center gap-1 transition"

@@ -58,6 +58,7 @@ export const AdminCourseEditPage: React.FC = () => {
     const [newFeatureText, setNewFeatureText] = useState('');
     const [fakeEnrollmentCount, setFakeEnrollmentCount] = useState<string>('0');
     const [classStartsAt, setClassStartsAt] = useState<string>('');
+    const [accessDurationDays, setAccessDurationDays] = useState<string>('');
 
     // Coupon, Countdown & How-to-Buy
     const [showCouponTimer, setShowCouponTimer] = useState<boolean>(false);
@@ -186,6 +187,7 @@ export const AdminCourseEditPage: React.FC = () => {
             }
             setFakeEnrollmentCount(c.fake_enrollment_count ? String(c.fake_enrollment_count) : '0');
             setClassStartsAt(c.class_starts_at || '');
+            setAccessDurationDays(c.access_duration_days ? String(c.access_duration_days) : '');
             setShowCouponTimer(Boolean(c.show_coupon_timer));
             setCouponCode(c.coupon_code || '');
             setCouponDiscountText(c.coupon_discount_text || '');
@@ -210,6 +212,12 @@ export const AdminCourseEditPage: React.FC = () => {
             return;
         }
 
+        const parsedDuration = accessDurationDays.trim() ? parseInt(accessDurationDays.trim(), 10) : null;
+        if (parsedDuration !== null && (isNaN(parsedDuration) || parsedDuration < 1)) {
+            setError('Course Access Validity must be at least 1 day (or leave blank for lifetime access).');
+            return;
+        }
+
         setSaving(true);
         setSuccessMessage(null);
         try {
@@ -227,6 +235,7 @@ export const AdminCourseEditPage: React.FC = () => {
                 features: features.filter((f) => f.trim().length > 0),
                 fake_enrollment_count: parseInt(fakeEnrollmentCount, 10) || 0,
                 class_starts_at: classStartsAt.trim() || null,
+                access_duration_days: parsedDuration,
                 show_coupon_timer: showCouponTimer,
                 coupon_code: couponCode.trim() ? couponCode.trim().toUpperCase() : null,
                 coupon_discount_text: couponDiscountText.trim() || null,
@@ -579,6 +588,86 @@ export const AdminCourseEditPage: React.FC = () => {
                                 />
                                 <p className="text-[11px] text-slate-400 mt-1">
                                     Displays in the calendar badge on the course card.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Course Access Validity Duration */}
+                    <div className="p-5 rounded-2xl bg-sky-50/50 border border-sky-200/80 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <Clock className="w-5 h-5 text-sky-600" />
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-800">
+                                        Course Access Validity (Student Timer)
+                                    </h3>
+                                    <p className="text-xs text-slate-500">
+                                        Set how many days students keep access after enrolling. A live countdown timer appears under their course card in My Courses.
+                                    </p>
+                                </div>
+                            </div>
+                            <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                                accessDurationDays.trim()
+                                    ? 'bg-sky-100 text-sky-700'
+                                    : 'bg-emerald-100 text-emerald-700'
+                            }`}>
+                                {accessDurationDays.trim() ? `${accessDurationDays.trim()} Days Validity` : 'Lifetime Access'}
+                            </span>
+                        </div>
+
+                        <div className="space-y-3">
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                    Access Valid For (Days) — Leave empty for Lifetime Access
+                                </label>
+                                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                                    <div className="relative flex-1 max-w-xs">
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={36500}
+                                            value={accessDurationDays}
+                                            onChange={(e) => setAccessDurationDays(e.target.value)}
+                                            placeholder="e.g. 90 (Days)"
+                                            className="w-full px-4 py-2.5 pr-16 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-sky-500"
+                                        />
+                                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                                            Days
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {[30, 60, 90, 180, 365].map((days) => (
+                                            <button
+                                                key={days}
+                                                type="button"
+                                                onClick={() => setAccessDurationDays(String(days))}
+                                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                                                    accessDurationDays === String(days)
+                                                        ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                                                        : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
+                                                }`}
+                                            >
+                                                {days}d
+                                            </button>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            onClick={() => setAccessDurationDays('')}
+                                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                                                !accessDurationDays.trim()
+                                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                                            }`}
+                                        >
+                                            Lifetime
+                                        </button>
+                                    </div>
+                                </div>
+                                <p className="text-[11px] text-slate-500 mt-1.5">
+                                    {accessDurationDays.trim()
+                                        ? `Students will see a live countdown ("${accessDurationDays.trim()} days, hours, minutes remaining") under this course card in My Courses.`
+                                        : 'Currently set to Lifetime Access (no expiration timer).'}
                                 </p>
                             </div>
                         </div>

@@ -101,10 +101,16 @@ class EnrollmentController extends Controller
                 ($hasActivePilot && ($pilotPrice <= 0 || $enrollment->has_nexpilot))
             );
 
+            $effectiveExpiresAt = $enrollment->getEffectiveExpiresAt();
+            $isExpired = $effectiveExpiresAt !== null && $effectiveExpiresAt->isPast();
+
             return [
                 'course' => $course,
                 'access_key' => $enrollment->getOrGenerateAccessKey(),
                 'enrolled_at' => $enrollment->enrolled_at,
+                'expires_at' => $effectiveExpiresAt ? $effectiveExpiresAt->toIso8601String() : null,
+                'access_duration_days' => $course->access_duration_days,
+                'is_expired' => $isExpired,
                 'total_lessons' => $totalLessons,
                 'completed_lessons' => $completedCount,
                 'progress_percentage' => $percentage,
@@ -140,6 +146,21 @@ class EnrollmentController extends Controller
         $isEnrolled = $user ? $user->isEnrolledIn($course->id) : false;
 
         if (!$canAccess) {
+            $hasExpiredEnrollment = $user && Enrollment::where('user_id', $user->id)
+                ->where('course_id', $course->id)
+                ->where('status', Enrollment::STATUS_ACTIVE)
+                ->exists();
+
+            if ($hasExpiredEnrollment) {
+                return response()->json([
+                    'message' => 'Your access to this course has expired.',
+                    'course_slug' => $course->slug,
+                    'can_manage_builder' => $canManageBuilder,
+                    'is_enrolled' => false,
+                    'is_expired' => true,
+                ], 403);
+            }
+
             $previewLesson = Lesson::where('course_id', $course->id)
                 ->where('is_preview', true)
                 ->orderBy('sort_order')
@@ -231,6 +252,15 @@ class EnrollmentController extends Controller
         }
 
         if (! $canAccess) {
+            $hasExpiredEnrollment = $user && Enrollment::where('user_id', $user->id)
+                ->where('course_id', $course->id)
+                ->where('status', Enrollment::STATUS_ACTIVE)
+                ->exists();
+
+            if ($hasExpiredEnrollment) {
+                abort(403, 'Your access to this course has expired.');
+            }
+
             abort(403, 'You must be enrolled in the course to access this class.');
         }
 

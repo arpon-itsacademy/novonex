@@ -23,6 +23,32 @@ import {
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
+interface RemainingTime {
+    expired: boolean;
+    days: number;
+    hours: number;
+    minutes: number;
+    seconds: number;
+}
+
+const getRemainingTime = (expiresAt: string | null | undefined, nowMs: number): RemainingTime | null => {
+    if (!expiresAt) return null;
+    const expiryMs = new Date(expiresAt).getTime();
+    if (isNaN(expiryMs)) return null;
+
+    const diff = expiryMs - nowMs;
+    if (diff <= 0) {
+        return { expired: true, days: 0, hours: 0, minutes: 0, seconds: 0 };
+    }
+
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+    const minutes = Math.floor((diff / (1000 * 60)) % 60);
+    const seconds = Math.floor((diff / 1000) % 60);
+
+    return { expired: false, days, hours, minutes, seconds };
+};
+
 export const StudentCoursesPage: React.FC = () => {
     const navigate = useNavigate();
     const { settings } = useSettings();
@@ -30,6 +56,7 @@ export const StudentCoursesPage: React.FC = () => {
 
     const [coursesData, setCoursesData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
     // Unlock Modal State
     const [unlockModalOpen, setUnlockModalOpen] = useState(false);
@@ -115,6 +142,17 @@ export const StudentCoursesPage: React.FC = () => {
     useEffect(() => {
         fetchMyCourses();
     }, []);
+
+    useEffect(() => {
+        const hasTimedCourses = coursesData.some((item) => Boolean(item.expires_at));
+        if (!hasTimedCourses) return;
+
+        const interval = setInterval(() => {
+            setNowMs(Date.now());
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [coursesData]);
 
     const fetchMyCourses = async () => {
         try {
@@ -218,6 +256,10 @@ export const StudentCoursesPage: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {coursesData.map((item) => {
                         const { course, total_lessons, completed_lessons, progress_percentage, last_lesson_id } = item;
+                        const remaining = getRemainingTime(item.expires_at, nowMs);
+                        const isAccessExpired = Boolean(item.is_expired || remaining?.expired) && !item.is_instructor && user?.role !== 'admin';
+                        const isExpiringSoon = Boolean(remaining && !remaining.expired && remaining.days < 7);
+
                         return (
                             <div key={course.id} className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col justify-between">
                                 <Link to={`/courses/${course.slug}`} className="block aspect-video bg-slate-900 relative group/thumb cursor-pointer overflow-hidden">
@@ -302,7 +344,17 @@ export const StudentCoursesPage: React.FC = () => {
                                     </div>
 
                                     {/* Primary Continue Learning Action */}
-                                    {item.has_nexpilot ? (
+                                    {isAccessExpired ? (
+                                        <div className="pt-1">
+                                            <Link
+                                                to={`/courses/${course.slug}`}
+                                                className="w-full py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors"
+                                            >
+                                                <Clock className="w-4 h-4 text-rose-500" />
+                                                <span>Access Expired — View Course</span>
+                                            </Link>
+                                        </div>
+                                    ) : item.has_nexpilot ? (
                                         <div className="flex items-center gap-2 pt-1">
                                             <Link
                                                 to={last_lesson_id 
@@ -435,6 +487,117 @@ export const StudentCoursesPage: React.FC = () => {
                                         </button>
                                     </div>
                                 </div>
+
+                                {/* Bottom Card Access Validity Timer */}
+                                {remaining ? (
+                                    remaining.expired ? (
+                                        <div className="px-5 py-3.5 bg-rose-50 dark:bg-rose-950/40 border-t border-rose-200/80 dark:border-rose-900/60 flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                                                <div className="min-w-0">
+                                                    <p className="text-[11px] font-extrabold text-rose-700 dark:text-rose-300 leading-tight">
+                                                        Course Access Expired
+                                                    </p>
+                                                    <p className="text-[10px] text-rose-600/80 dark:text-rose-400 truncate">
+                                                        Your access validity period has ended
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase shrink-0">
+                                                Expired
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            className={`px-5 py-3.5 border-t space-y-2.5 ${
+                                                isExpiringSoon
+                                                    ? 'bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-amber-50/90 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 border-amber-200/80 dark:border-amber-800/60'
+                                                    : 'bg-gradient-to-r from-sky-50/80 via-indigo-50/40 to-sky-50/80 dark:from-sky-950/40 dark:via-slate-900/60 dark:to-sky-950/40 border-sky-200/70 dark:border-sky-800/50'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span
+                                                    className={`text-[11px] font-extrabold flex items-center gap-1.5 ${
+                                                        isExpiringSoon
+                                                            ? 'text-amber-800 dark:text-amber-300'
+                                                            : 'text-sky-800 dark:text-sky-300'
+                                                    }`}
+                                                >
+                                                    <Clock className={`w-3.5 h-3.5 shrink-0 ${isExpiringSoon ? 'text-amber-600' : 'text-sky-600'}`} />
+                                                    <span>Access Remaining</span>
+                                                </span>
+                                                <span
+                                                    className={`text-[10px] font-bold ${
+                                                        isExpiringSoon
+                                                            ? 'text-amber-700 dark:text-amber-400'
+                                                            : 'text-slate-500 dark:text-slate-400'
+                                                    }`}
+                                                >
+                                                    {remaining.days}d {remaining.hours}h {remaining.minutes}m left
+                                                </span>
+                                            </div>
+
+                                            <div className="grid grid-cols-4 gap-1.5 text-center">
+                                                <div className={`rounded-xl py-1.5 px-1 bg-white/90 dark:bg-slate-900/80 border shadow-2xs ${
+                                                    isExpiringSoon ? 'border-amber-200/80 dark:border-amber-800/50' : 'border-sky-100 dark:border-sky-800/50'
+                                                }`}>
+                                                    <div className={`text-sm font-black leading-tight tabular-nums ${
+                                                        isExpiringSoon ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'
+                                                    }`}>
+                                                        {remaining.days}
+                                                    </div>
+                                                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                        Days
+                                                    </div>
+                                                </div>
+                                                <div className={`rounded-xl py-1.5 px-1 bg-white/90 dark:bg-slate-900/80 border shadow-2xs ${
+                                                    isExpiringSoon ? 'border-amber-200/80 dark:border-amber-800/50' : 'border-sky-100 dark:border-sky-800/50'
+                                                }`}>
+                                                    <div className={`text-sm font-black leading-tight tabular-nums ${
+                                                        isExpiringSoon ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'
+                                                    }`}>
+                                                        {String(remaining.hours).padStart(2, '0')}
+                                                    </div>
+                                                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                        Hours
+                                                    </div>
+                                                </div>
+                                                <div className={`rounded-xl py-1.5 px-1 bg-white/90 dark:bg-slate-900/80 border shadow-2xs ${
+                                                    isExpiringSoon ? 'border-amber-200/80 dark:border-amber-800/50' : 'border-sky-100 dark:border-sky-800/50'
+                                                }`}>
+                                                    <div className={`text-sm font-black leading-tight tabular-nums ${
+                                                        isExpiringSoon ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'
+                                                    }`}>
+                                                        {String(remaining.minutes).padStart(2, '0')}
+                                                    </div>
+                                                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                        Min
+                                                    </div>
+                                                </div>
+                                                <div className={`rounded-xl py-1.5 px-1 bg-white/90 dark:bg-slate-900/80 border shadow-2xs ${
+                                                    isExpiringSoon ? 'border-amber-200/80 dark:border-amber-800/50' : 'border-sky-100 dark:border-sky-800/50'
+                                                }`}>
+                                                    <div className={`text-sm font-black leading-tight tabular-nums ${
+                                                        isExpiringSoon ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'
+                                                    }`}>
+                                                        {String(remaining.seconds).padStart(2, '0')}
+                                                    </div>
+                                                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                        Sec
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )
+                                ) : (
+                                    <div className="px-5 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/30 border-t border-emerald-100 dark:border-emerald-900/50 flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                        <span className="flex items-center gap-1.5">
+                                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                            <span>Course Access</span>
+                                        </span>
+                                        <span>Lifetime Access</span>
+                                    </div>
+                                )}
                             </div>
                         );
                     })}

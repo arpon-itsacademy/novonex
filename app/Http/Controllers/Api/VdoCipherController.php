@@ -313,14 +313,6 @@ class VdoCipherController extends Controller
             $isAuthorized = true;
         } elseif ($user->isEnrolledIn($lesson->course_id)) {
             $isAuthorized = true;
-        } else {
-            $isEnrolled = Enrollment::where('user_id', $user->id)
-                ->where('course_id', $lesson->course_id)
-                ->where('status', 'active')
-                ->exists();
-            if ($isEnrolled) {
-                $isAuthorized = true;
-            }
         }
 
         if (!$isAuthorized) {

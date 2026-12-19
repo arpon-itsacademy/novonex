@@ -113,6 +113,7 @@ class AdminCourseController extends Controller
             'features.*' => ['string', 'max:500'],
             'fake_enrollment_count' => ['nullable', 'integer', 'min:0'],
             'class_starts_at' => ['nullable', 'string', 'max:100'],
+            'access_duration_days' => ['nullable', 'integer', 'min:1', 'max:36500'],
             'action_buttons' => ['nullable', 'array'],
             'enrolled_action_buttons' => ['nullable', 'array'],
             'coupon_code' => ['nullable', 'string', 'max:100'],
@@ -153,6 +154,9 @@ class AdminCourseController extends Controller
             }
             if (Schema::hasColumn('courses', 'class_starts_at')) {
                 $courseData['class_starts_at'] = $validated['class_starts_at'] ?? null;
+            }
+            if (Schema::hasColumn('courses', 'access_duration_days')) {
+                $courseData['access_duration_days'] = ! empty($validated['access_duration_days']) ? (int) $validated['access_duration_days'] : null;
             }
             if (Schema::hasColumn('courses', 'action_buttons')) {
                 $courseData['action_buttons'] = $validated['action_buttons'] ?? null;
@@ -293,6 +297,7 @@ class AdminCourseController extends Controller
             'features.*' => ['string', 'max:500'],
             'fake_enrollment_count' => ['nullable', 'integer', 'min:0'],
             'class_starts_at' => ['nullable', 'string', 'max:100'],
+            'access_duration_days' => ['nullable', 'integer', 'min:1', 'max:36500'],
             'action_buttons' => ['nullable', 'array'],
             'enrolled_action_buttons' => ['nullable', 'array'],
             'coupon_code' => ['nullable', 'string', 'max:100'],
@@ -328,6 +333,12 @@ class AdminCourseController extends Controller
             if (Schema::hasColumn('courses', 'class_starts_at')) {
                 $updateData['class_starts_at'] = $validated['class_starts_at'] ?? null;
             }
+            $oldAccessDuration = $course->access_duration_days;
+            $newAccessDuration = $oldAccessDuration;
+            if (Schema::hasColumn('courses', 'access_duration_days') && array_key_exists('access_duration_days', $validated)) {
+                $newAccessDuration = ! empty($validated['access_duration_days']) ? (int) $validated['access_duration_days'] : null;
+                $updateData['access_duration_days'] = $newAccessDuration;
+            }
             if (Schema::hasColumn('courses', 'action_buttons')) {
                 $updateData['action_buttons'] = array_key_exists('action_buttons', $validated) ? $validated['action_buttons'] : $course->action_buttons;
             }
@@ -351,6 +362,23 @@ class AdminCourseController extends Controller
             }
 
             $course->update($updateData);
+
+            if ($newAccessDuration !== $oldAccessDuration) {
+                $activeEnrollments = $course->enrollments()
+                    ->where('status', \App\Models\Enrollment::STATUS_ACTIVE)
+                    ->get();
+
+                foreach ($activeEnrollments as $enrollment) {
+                    if ($newAccessDuration === null) {
+                        $enrollment->update(['expires_at' => null]);
+                    } else {
+                        $baseDate = $enrollment->enrolled_at ?? $enrollment->created_at ?? now();
+                        $enrollment->update([
+                            'expires_at' => $baseDate->copy()->addDays($newAccessDuration),
+                        ]);
+                    }
+                }
+            }
 
             if (isset($validated['category_ids'])) {
                 Course::ensureCategoryCourseTableExists();
