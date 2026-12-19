@@ -29,8 +29,8 @@ export const Footer: React.FC = () => {
         : [
             { id: '1', label: t.footer.home, url: '/' },
             { id: '2', label: t.footer.allCourses, url: '/courses' },
-            { id: '3', label: 'Physics Courses', url: '/courses?category=hsc-physics' },
-            { id: '4', label: 'Admission Preparation', url: '/courses?category=admission' },
+            { id: '3', label: 'Theory Courses', url: '/courses?category=theory' },
+            { id: '4', label: 'Question Solving', url: '/courses?category=qb' },
         ];
     const col2Links = rawCol2Links.map(link => ({
         ...link,
@@ -41,10 +41,10 @@ export const Footer: React.FC = () => {
     const rawCol3Links = footer?.column_3_links && footer.column_3_links.length > 0
         ? footer.column_3_links
         : [
-            { id: '1', label: t.footer.physics, url: '/courses?category=hsc-physics' },
-            { id: '2', label: t.footer.chemistry, url: '/courses?category=chemistry' },
-            { id: '3', label: t.footer.math, url: '/courses?category=math' },
-            { id: '4', label: t.footer.admission, url: '/courses?category=admission' },
+            { id: '1', label: t.footer.physics, url: '/courses?category=theory' },
+            { id: '2', label: t.footer.chemistry, url: '/courses?category=qb' },
+            { id: '3', label: t.footer.math, url: '/courses' },
+            { id: '4', label: t.footer.admission, url: '/courses?type=free' },
         ];
     const col3Links = rawCol3Links.map(link => ({
         ...link,

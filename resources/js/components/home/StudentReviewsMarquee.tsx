@@ -99,7 +99,7 @@ export const StudentReviewsMarquee: React.FC<StudentReviewsMarqueeProps> = ({
     // Determine configured texts with defaults
     const sectionTag = settings?.sectionTag !== undefined ? settings.sectionTag : 'Real Feedback & Success Stories';
     const sectionTitle = settings?.sectionTitle !== undefined ? settings.sectionTitle : 'Loved by Thousands of Learners Across Bangladesh';
-    const sectionSub = settings?.sectionSub !== undefined ? settings.sectionSub : 'Swipe through genuine screenshots and student reviews from our academic, admission, and skill batches.';
+    const sectionSub = settings?.sectionSub !== undefined ? settings.sectionSub : 'Swipe through genuine screenshots and student reviews from our theory, question-solving, and semester batches.';
     const scrollSpeed = Math.max(10, Math.min(180, Number(settings?.speed) || 45));
 
     const [fetchedReviews, setFetchedReviews] = useState<ReviewItem[]>(() =>

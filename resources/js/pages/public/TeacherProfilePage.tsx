@@ -140,7 +140,7 @@ export const TeacherProfilePage: React.FC = () => {
 
                                 {/* Top Left Institution Badge */}
                                 <div className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/20 text-xs font-black text-white flex items-center gap-1 shadow-xs">
-                                    <span>{teacher.institution || 'BUET'}</span>
+                                    <span>{teacher.institution || 'NovoNex'}</span>
                                 </div>
 
                                 {/* Top Right Golden Crest */}

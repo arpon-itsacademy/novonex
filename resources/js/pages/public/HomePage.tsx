@@ -48,7 +48,6 @@ interface FeaturedTeacher {
     expertise?: string | null;
     experience?: string;
     tags?: string[];
-    category?: 'ssc' | 'hsc' | 'admission' | 'arts' | 'all';
     courses_count: number;
 }
 
@@ -84,7 +83,6 @@ export const HomePage: React.FC = () => {
     const [bundles, setBundles] = useState<FeaturedBundle[]>([]);
     const [activeCategory, setActiveCategory] = useState<string>('all');
     const [teachers, setTeachers] = useState<FeaturedTeacher[]>([]);
-    const [teacherFilter, setTeacherFilter] = useState<'all' | 'ssc' | 'hsc' | 'admission' | 'arts'>('all');
     const [loading, setLoading] = useState<boolean>(() => {
         try {
             const cached = sessionStorage.getItem('novonex_home_custom_page');
@@ -159,22 +157,10 @@ export const HomePage: React.FC = () => {
     }, []);
 
     // Only real platform teachers from database
-    const allFaculty: FeaturedTeacher[] = teachers.map((t) => {
-        const combined = `${t.expertise || ''} ${t.designation || ''} ${t.bio || ''}`.toLowerCase();
-        let cat: 'ssc' | 'hsc' | 'admission' | 'arts' | 'all' = 'all';
-        if (combined.includes('ssc') || combined.includes('class 9') || combined.includes('class 10')) {
-            cat = 'ssc';
-        } else if (combined.includes('admission') || combined.includes('medical') || combined.includes('engineering') || combined.includes('du') || combined.includes('bcs')) {
-            cat = 'admission';
-        } else if (combined.includes('commerce') || combined.includes('arts')) {
-            cat = 'arts';
-        } else {
-            cat = 'hsc';
-        }
-
-        const tags = t.expertise 
-            ? t.expertise.split(',').map((s: string) => s.trim()) 
-            : ['HSC', 'Admission'];
+    const displayedFaculty: FeaturedTeacher[] = teachers.map((t) => {
+        const tags = t.expertise
+            ? t.expertise.split(',').map((s: string) => s.trim()).filter(Boolean)
+            : ['Mentor', 'NovoNex Faculty'];
 
         return {
             ...t,
@@ -182,25 +168,7 @@ export const HomePage: React.FC = () => {
             institution: t.institution || 'NovoNex',
             experience: t.bio ? (t.bio.length > 50 ? t.bio.substring(0, 50) + '...' : t.bio) : 'Faculty Member',
             tags,
-            category: cat
         };
-    });
-
-    const displayedFaculty = allFaculty.filter((t) => {
-        if (teacherFilter === 'all') return true;
-        if (teacherFilter === 'ssc') {
-            return t.category === 'ssc' || t.tags?.some(tag => tag.toLowerCase().includes('ssc') || tag.toLowerCase().includes('class 10') || tag.toLowerCase().includes('class 9'));
-        }
-        if (teacherFilter === 'hsc') {
-            return t.category === 'hsc' || t.tags?.some(tag => tag.toLowerCase().includes('hsc'));
-        }
-        if (teacherFilter === 'admission') {
-            return t.category === 'admission' || t.tags?.some(tag => tag.toLowerCase().includes('admission') || tag.toLowerCase().includes('engineering') || tag.toLowerCase().includes('medical'));
-        }
-        if (teacherFilter === 'arts') {
-            return t.category === 'arts' || t.tags?.some(tag => tag.toLowerCase().includes('arts') || tag.toLowerCase().includes('commerce'));
-        }
-        return true;
     });
 
     // Smooth auto-scroll for Teacher carousel
@@ -251,7 +219,7 @@ export const HomePage: React.FC = () => {
         },
         {
             q: 'How do online model tests and merit positions work?',
-            a: 'Exams are timed with realistic negative marking matching actual board and admission tests. Submitting an exam gives you instant evaluations, solution explanations, and your overall merit position among all candidates.',
+            a: 'Exams are timed with realistic negative marking matching university midterm and final exams. Submitting an exam gives you instant evaluations, solution explanations, and your overall merit position among all candidates.',
         },
         {
             q: 'Can I access the courses on both mobile and desktop devices?',
@@ -335,7 +303,7 @@ export const HomePage: React.FC = () => {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
                 </span>
-                <span>🔥 Special discount enrollment is open for HSC Academic Cycle & Admission Master Batch!</span>
+                <span>🔥 Special discount enrollment is open for Premium Theory &amp; Question Solving Courses!</span>
                 <Link to="/courses" className="underline font-extrabold text-white hover:text-red-100 transition-colors ml-1 hidden sm:inline">
                     View All Courses →
                 </Link>
@@ -366,7 +334,7 @@ export const HomePage: React.FC = () => {
                                 <span className="bg-gradient-to-r from-[#25a2ee] via-[#25a2ee] to-[#CC1200] bg-clip-text text-transparent">
                                     From Concept Clarity
                                 </span> <br />
-                                To Admission Success!
+                                To Exam Excellence!
                             </h1>
 
                             {/* Subtitle */}
@@ -430,17 +398,17 @@ export const HomePage: React.FC = () => {
                                             </span>
                                         </div>
                                         <span className="text-[11px] font-bold px-2 py-0.5 bg-[#25a2ee]/20 text-[#25a2ee] rounded-md">
-                                            Academic Cycle 2026-27
+                                            Semester Cycle 2026
                                         </span>
                                     </div>
 
                                     {/* Program Card Title */}
                                     <div>
                                         <h3 className="text-lg sm:text-xl font-black text-white leading-snug">
-                                            HSC Academic & Admission Complete Preparation Cycle
+                                            Complete Theory &amp; Question Solving Preparation
                                         </h3>
                                         <p className="text-xs text-slate-400 mt-1">
-                                            Complete board syllabus and admission prep for Physics, Chemistry, Higher Math, and Biology on a single platform.
+                                            Structured university theory lectures, previous year question solving, PDF notes, and AI doubt solving on a single platform.
                                         </p>
                                     </div>
 
@@ -471,7 +439,7 @@ export const HomePage: React.FC = () => {
                                                 <ClipboardList className="w-5 h-5" />
                                             </div>
                                             <div>
-                                                <h4 className="text-xs font-bold text-white">Board & Admission Standard Model Tests</h4>
+                                                <h4 className="text-xs font-bold text-white">University Exam Standard Model Tests</h4>
                                                 <p className="text-[11px] text-slate-400">Real-time merit position and analysis with negative marking</p>
                                             </div>
                                         </div>
@@ -493,46 +461,46 @@ export const HomePage: React.FC = () => {
                 </div>
             </section>
 
-            {/* 2. BONDI PATHSHALA STYLE ACADEMIC SEGMENTS (Quick Jump Cards) */}
+            {/* 2. LEARNING TRACKS (Quick Jump Cards) */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
                     <span className="text-xs font-bold text-sky-600 uppercase tracking-widest bg-sky-50 dark:bg-sky-950/60 px-3 py-1 rounded-full">
-                        Academic Segments
+                        Learning Tracks
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                        Which Exam are You Preparing For?
+                        What Do You Want to Master Today?
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                        Choose your target program and begin your journey towards success today.
+                        Choose your learning track and prepare smarter with our structured courses and mentors.
                     </p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
-                    {/* HSC Academic */}
+                    {/* Theory Courses */}
                     <div 
-                        onClick={() => handleCategoryClick('all')}
+                        onClick={() => handleCategoryClick('theory')}
                         className="bg-gradient-to-b from-sky-50 to-white dark:from-slate-900 dark:to-slate-950 p-4 sm:p-5 rounded-2xl border border-sky-100 dark:border-slate-800 text-center hover:border-sky-400 dark:hover:border-sky-500 hover:shadow-lg transition-all cursor-pointer group flex flex-col items-center"
                     >
                         <div className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
                             <BookOpen className="w-6 h-6" />
                         </div>
-                        <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">HSC Academic</h3>
-                        <p className="text-[11px] text-slate-500 mt-1">1st & 2nd Year Cycle</p>
+                        <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Theory Courses</h3>
+                        <p className="text-[11px] text-slate-500 mt-1">Concept-First Lectures</p>
                     </div>
 
-                    {/* Engineering Admission */}
+                    {/* Question Solving */}
                     <div 
-                        onClick={() => handleCategoryClick('all')}
+                        onClick={() => handleCategoryClick('qb')}
                         className="bg-gradient-to-b from-sky-50 to-white dark:from-slate-900 dark:to-slate-950 p-4 sm:p-5 rounded-2xl border border-sky-100 dark:border-slate-800 text-center hover:border-sky-400 dark:hover:border-sky-500 hover:shadow-lg transition-all cursor-pointer group flex flex-col items-center"
                     >
                         <div className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
                             <Zap className="w-6 h-6" />
                         </div>
-                        <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Engineering Prep</h3>
-                        <p className="text-[11px] text-slate-500 mt-1">BUET & CKRUET Prep</p>
+                        <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Question Solving</h3>
+                        <p className="text-[11px] text-slate-500 mt-1">Previous Year Solutions</p>
                     </div>
 
-                    {/* Varsity Admission */}
+                    {/* FinalTerm Prep */}
                     <div 
                         onClick={() => handleCategoryClick('all')}
                         className="bg-gradient-to-b from-purple-50 to-white dark:from-slate-900 dark:to-slate-950 p-4 sm:p-5 rounded-2xl border border-purple-100 dark:border-slate-800 text-center hover:border-purple-400 dark:hover:border-purple-500 hover:shadow-lg transition-all cursor-pointer group flex flex-col items-center"
@@ -540,8 +508,8 @@ export const HomePage: React.FC = () => {
                         <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
                             <Award className="w-6 h-6" />
                         </div>
-                        <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Varsity Admission</h3>
-                        <p className="text-[11px] text-slate-500 mt-1">DU & Combined University</p>
+                        <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">FinalTerm Prep</h3>
+                        <p className="text-[11px] text-slate-500 mt-1">Complete Semester Courses</p>
                     </div>
 
                     {/* Course Bundles */}
@@ -947,7 +915,7 @@ export const HomePage: React.FC = () => {
                                 Know Your Real Position on the Instant Merit List!
                             </h2>
                             <p className="text-xs sm:text-sm text-sky-100 max-w-xl leading-relaxed">
-                                Experience chapter-wise model tests in authentic board & admission environments with negative marking, step-by-step solutions, and performance reviews.
+                                Experience topic-wise model tests in authentic midterm &amp; final exam environments with negative marking, step-by-step solutions, and performance reviews.
                             </p>
                         </div>
 
@@ -996,34 +964,8 @@ export const HomePage: React.FC = () => {
                                 </span>
                             </h2>
                             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-2">
-                                Learn from top faculty and experienced mentors
+                                Learn from experienced seniors and NovoNex mentors
                             </p>
-                        </div>
-
-                        {/* Center: Category Filter Pills */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none">
-                            {[
-                                { id: 'all', label: 'All' },
-                                { id: 'ssc', label: 'Class 9-10' },
-                                { id: 'hsc', label: 'HSC' },
-                                { id: 'admission', label: 'Admission' },
-                                { id: 'arts', label: 'Arts & Commerce' }
-                            ].map((tab) => {
-                                const isActive = teacherFilter === tab.id;
-                                return (
-                                    <button
-                                        key={tab.id}
-                                        onClick={() => setTeacherFilter(tab.id as any)}
-                                        className={`px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-all shrink-0 cursor-pointer ${
-                                            isActive
-                                                ? 'bg-sky-500 hover:bg-sky-600 text-white shadow-md shadow-sky-500/25'
-                                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-sky-600 dark:hover:text-white border border-slate-200 dark:border-slate-800 hover:border-sky-300'
-                                        }`}
-                                    >
-                                        {tab.label}
-                                    </button>
-                                );
-                            })}
                         </div>
 
                         {/* Right: Action Button & Arrow Navigation */}
@@ -1107,7 +1049,7 @@ export const HomePage: React.FC = () => {
 
                                         {/* Top Left Institution Badge */}
                                         <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10 px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/20 text-[9px] sm:text-[10px] font-black text-white flex items-center gap-1 shadow-xs">
-                                            <span>{teacher.institution || 'BUET'}</span>
+                                            <span>{teacher.institution || 'NovoNex'}</span>
                                         </div>
 
                                         {/* Top Right Golden Crest */}
@@ -1169,10 +1111,10 @@ export const HomePage: React.FC = () => {
                                             ) : (
                                                 <>
                                                     <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-tight border bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border-sky-200 dark:border-sky-800">
-                                                        Class 9-10
+                                                        NovoNex
                                                     </span>
                                                     <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-tight border bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
-                                                        HSC
+                                                        Mentor
                                                     </span>
                                                 </>
                                             )}
@@ -1243,7 +1185,7 @@ export const HomePage: React.FC = () => {
                             </div>
                             <h3 className="text-base font-bold text-white">Comprehensive Lecture Sheets & Notes</h3>
                             <p className="text-xs text-slate-400 leading-relaxed">
-                                Receive organized board-standard lecture sheets and formula books right alongside classes for rapid revision.
+                                Receive organized lecture sheets, problem sets, and formula notes right alongside classes for rapid revision.
                             </p>
                         </div>
                     </div>
@@ -1295,7 +1237,7 @@ export const HomePage: React.FC = () => {
                 </div>
             </section>
 
-            {/* 9. COMMUNITY & ADMISSION CONSULTANCY BANNER */}
+            {/* 9. COMMUNITY & GUIDANCE BANNER */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="bg-slate-900 text-white rounded-3xl p-8 sm:p-12 text-center space-y-6 relative overflow-hidden border border-slate-800">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold tracking-wide">
@@ -1304,7 +1246,7 @@ export const HomePage: React.FC = () => {
                     </div>
 
                     <h2 className="text-2xl sm:text-4xl font-black max-w-2xl mx-auto leading-tight">
-                        Join 50,000+ Students on Your Journey to Academic Excellence Today!
+                        Join NovoNex Learners &amp; Ace Your Semester Courses Today!
                     </h2>
 
                     <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto">

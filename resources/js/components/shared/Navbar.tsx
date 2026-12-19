@@ -54,8 +54,8 @@ const DEFAULT_NAV_ITEMS: HeaderMenuItem[] = [
         highlight: false,
         children: [
             { id: '2-1', label: 'All Courses', label_en: 'All Courses', url: '/courses' },
-            { id: '2-2', label: 'Academic Courses', label_en: 'Academic Courses', url: '/courses?type=academic' },
-            { id: '2-3', label: 'Admission & Varsity', label_en: 'Admission & Varsity', url: '/courses?type=admission' },
+            { id: '2-2', label: 'Theory Courses', label_en: 'Theory Courses', url: '/courses?category=theory' },
+            { id: '2-3', label: 'Question Solving', label_en: 'Question Solving', url: '/courses?category=qb' },
             { id: '2-4', label: 'Recorded Batches', label_en: 'Recorded Batches', url: '/courses' },
         ],
     },
@@ -879,7 +879,7 @@ export const Navbar: React.FC = () => {
                                     autoFocus
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Type course name (e.g. Fundamental Calculus, Physics...)"
+                                    placeholder="Type course name (e.g. Electrical Circuit, AI, Data Structures...)"
                                     className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:ring-2 focus:ring-sky-500 dark:text-white"
                                 />
                             </div>

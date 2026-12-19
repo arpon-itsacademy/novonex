@@ -926,7 +926,7 @@ const TopAnnouncementBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> 
     const { language } = useLanguage();
     const s = block.settings || {};
     const badge = getLocalizedText(s.badge, s.badge_en, language) || 'Special Offer';
-    const text = getLocalizedText(s.text, s.text_en, language) || 'Special discount enrollment open for Academic & Admission Master Batches!';
+    const text = getLocalizedText(s.text, s.text_en, language) || 'Special discount enrollment open for Premium Theory & Question Solving Batches!';
     const linkText = getLocalizedText(s.linkText, s.linkText_en, language) || 'Explore All Courses →';
     const linkUrl = s.linkUrl || '/courses';
     const bgGradient = s.bgColor || 'from-sky-700 via-sky-600 to-amber-500';
@@ -1211,12 +1211,11 @@ const TeachersShowcaseBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }>
     const { language } = useLanguage();
     const s = block.settings || {};
     const sectionTag = getLocalizedText(s.sectionTag, s.sectionTag_en, language) || 'Mentor Panel';
-    const sectionTitle = getLocalizedText(s.sectionTitle, s.sectionTitle_en, language) || 'Prepare with Top Educators';
-    const sectionSub = getLocalizedText(s.sectionSub, s.sectionSub_en, language) || 'Guiding thousands of students across the nation to achieve their dream university admissions.';
+    const sectionTitle = getLocalizedText(s.sectionTitle, s.sectionTitle_en, language) || 'Meet Our Mentors';
+    const sectionSub = getLocalizedText(s.sectionSub, s.sectionSub_en, language) || 'Experienced seniors and mentors helping you master university courses, ace semester exams, and build strong foundations.';
     const limit = Number(s.limit || 8);
 
     const [teachers, setTeachers] = useState<any[]>([]);
-    const [filter, setFilter] = useState<'all' | 'ssc' | 'hsc' | 'admission' | 'arts'>('all');
 
     useEffect(() => {
         const fetchTeachers = async () => {
@@ -1230,16 +1229,6 @@ const TeachersShowcaseBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }>
     }, [limit]);
 
     if (teachers.length === 0) return null;
-
-    const filtered = teachers.filter((t) => {
-        if (filter === 'all') return true;
-        const text = `${t.expertise || ''} ${t.designation || ''} ${t.bio || ''}`.toLowerCase();
-        if (filter === 'ssc') return text.includes('ssc');
-        if (filter === 'hsc') return text.includes('hsc');
-        if (filter === 'admission') return text.includes('admission');
-        if (filter === 'arts') return text.includes('arts') || text.includes('commerce');
-        return true;
-    });
 
     return (
         <section className="py-16 sm:py-24 bg-white dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800">
@@ -1259,32 +1248,10 @@ const TeachersShowcaseBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }>
                             {sectionSub}
                         </p>
                     )}
-
-                    {/* Filter Pills */}
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
-                        {[
-                            { key: 'all', label: 'All Mentors' },
-                            { key: 'hsc', label: 'HSC' },
-                            { key: 'admission', label: 'Admission' },
-                            { key: 'ssc', label: 'SSC' },
-                        ].map((btn) => (
-                            <button
-                                key={btn.key}
-                                type="button"
-                                onClick={() => setFilter(btn.key as any)}
-                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${filter === btn.key
-                                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/20'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                                    }`}
-                            >
-                                {btn.label}
-                            </button>
-                        ))}
-                    </div>
                 </div>
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-                    {filtered.map((t) => (
+                    {teachers.map((t) => (
                         <div
                             key={t.id}
                             className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 p-3 sm:p-5 text-center shadow-sm hover:shadow-lg hover:border-sky-300 transition-all group flex flex-col justify-between"
@@ -1401,23 +1368,23 @@ const TestimonialsBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = (
         {
             id: '1',
             name: 'Tanveer Ahmed',
-            role: 'BUET \'23 Batch',
+            role: 'CSE Undergraduate',
             rating: 5,
-            quote: 'The Physics and Math classes completely transformed my understanding. The doubt solving system is simply outstanding!'
+            quote: 'The Theory and Question Solving classes completely transformed my semester preparation. The doubt solving system is simply outstanding!'
         },
         {
             id: '2',
             name: 'Sadia Afrin',
-            role: 'Dhaka Medical College',
+            role: 'EEE Undergraduate',
             rating: 5,
-            quote: 'The online exam platform feels just like real exams. The ranking and detailed explanations helped me improve quickly.'
+            quote: 'The recorded lectures and previous year solutions feel tailored to our exact final exams. I improved my CGPA significantly.'
         },
         {
             id: '3',
             name: 'Farhan Kabir',
-            role: 'Notre Dame College, GPA 5',
+            role: 'NovoNex Learner',
             rating: 5,
-            quote: 'The lecture sheets and video explanations are so organized that I achieved full preparation without extra private tutors.'
+            quote: 'The lecture sheets and video explanations are so organized that I completed my full final exam revision smoothly.'
         },
     ];
     const items = s.items || defaultItems;
@@ -1503,7 +1470,7 @@ const FaqAccordionBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = (
         {
             id: '4',
             q: 'How do online model tests and rankings work?',
-            a: 'Exams are timed with negative marking mirroring board and admission standards. Immediately upon submission, you receive automated scores, answer explanations, and your merit ranking.'
+            a: 'Exams are timed with negative marking mirroring university midterm and final exam standards. Immediately upon submission, you receive automated scores, answer explanations, and your merit ranking.'
         },
     ];
     const items = s.items || defaultFaqs;
