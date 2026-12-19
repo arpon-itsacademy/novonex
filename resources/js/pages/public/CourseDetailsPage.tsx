@@ -320,29 +320,23 @@ export const CourseDetailsPage: React.FC = () => {
                                                                         className="px-5 py-3.5 flex items-center justify-between hover:bg-sky-50/80 transition-colors text-sm group cursor-pointer"
                                                                     >
                                                                         <div className="flex items-center gap-3 min-w-0">
-                                                                            {isPurchased ? (
-                                                                                <Unlock className="w-4 h-4 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
-                                                                            ) : (
-                                                                                <PlayCircle className="w-4 h-4 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
-                                                                            )}
+                                                                            <PlayCircle className="w-4 h-4 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
                                                                             <span className="text-slate-800 font-medium group-hover:text-sky-600 transition-colors truncate">
                                                                                 Class {lIndex + 1}: {lesson.title}
                                                                             </span>
                                                                         </div>
 
                                                                         <div className="flex items-center gap-3 shrink-0">
-                                                                            {lesson.is_preview && !isPurchased ? (
+                                                                            {lesson.is_preview && !isPurchased && (
                                                                                 <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded flex items-center gap-1">
                                                                                     <PlayCircle className="w-3 h-3" /> Free Preview
-                                                                                </span>
-                                                                            ) : (
-                                                                                <span className="text-xs font-bold text-sky-600 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                                                                                    <span>Watch</span>
-                                                                                    <ArrowRight className="w-3.5 h-3.5" />
                                                                                 </span>
                                                                             )}
                                                                             <span className="text-xs text-slate-400 tabular-nums">
                                                                                 {formatLessonDuration(lesson.duration_seconds, lesson.duration_minutes)}
+                                                                            </span>
+                                                                            <span title="Unlocked">
+                                                                                <Unlock className="w-4 h-4 text-emerald-600 shrink-0" />
                                                                             </span>
                                                                         </div>
                                                                     </Link>
@@ -362,19 +356,18 @@ export const CourseDetailsPage: React.FC = () => {
                                                                     title="Enroll in this course to unlock this lesson"
                                                                 >
                                                                     <div className="flex items-center gap-3 min-w-0">
-                                                                        <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                                                                        <PlayCircle className="w-4 h-4 text-slate-400 shrink-0" />
                                                                         <span className="text-slate-500 font-medium truncate">
                                                                             Class {lIndex + 1}: {lesson.title}
                                                                         </span>
                                                                     </div>
 
                                                                     <div className="flex items-center gap-3 shrink-0">
-                                                                        <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
-                                                                            <Lock className="w-3 h-3" />
-                                                                            Locked
-                                                                        </span>
                                                                         <span className="text-xs text-slate-400 tabular-nums">
                                                                             {formatLessonDuration(lesson.duration_seconds, lesson.duration_minutes)}
+                                                                        </span>
+                                                                        <span title="Locked">
+                                                                            <Lock className="w-4 h-4 text-slate-400 shrink-0" />
                                                                         </span>
                                                                     </div>
                                                                 </div>
