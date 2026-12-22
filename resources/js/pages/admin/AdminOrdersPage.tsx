@@ -907,34 +907,54 @@ export const AdminOrdersPage: React.FC = () => {
                                     <BookOpen className="w-4 h-4 text-sky-600" />
                                     <span>Purchased Courses ({viewOrder.items && viewOrder.items.length > 0 ? viewOrder.items.length : 1})</span>
                                 </span>
-                                <span className="text-[11px] font-mono text-slate-400 font-normal">Original Price</span>
+                                <span className="text-[11px] font-mono text-slate-400 font-normal">
+                                    {viewOrder.items && viewOrder.items.length > 1 ? 'Net Share (Ratio)' : 'Price / Net'}
+                                </span>
                             </div>
-                            <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5">
+                            <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
                                 {viewOrder.items && viewOrder.items.length > 0 ? (
-                                    viewOrder.items.map((item, idx) => (
-                                        <div key={item.id || idx} className="flex justify-between items-center py-2 px-3 bg-white rounded-xl border border-slate-200/70 shadow-2xs">
-                                            <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                                                <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                                    {idx + 1}
-                                                </span>
-                                                <div className="truncate">
-                                                    <div className="font-bold text-slate-800 text-xs truncate">
-                                                        {item.course?.title || `Course #${item.course_id}`}
+                                    viewOrder.items.map((item, idx) => {
+                                        const itemPrice = Number(item.price || item.course?.price || 0);
+                                        const hasAlloc = typeof item.allocated_net_price === 'number';
+                                        const netShare = hasAlloc ? item.allocated_net_price! : itemPrice;
+                                        const showDiscounted = hasAlloc && Math.abs(netShare - itemPrice) > 0.009;
+                                        return (
+                                            <div key={item.id || idx} className="flex justify-between items-center py-2 px-3 bg-white rounded-xl border border-slate-200/70 shadow-2xs gap-2">
+                                                <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                                                    <span className="w-5 h-5 rounded-full bg-sky-100 text-sky-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                                        {idx + 1}
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <div className="font-bold text-slate-800 text-xs truncate">
+                                                            {item.course?.title || `Course #${item.course_id}`}
+                                                        </div>
+                                                        {viewOrder.items!.length > 1 && typeof item.allocation_ratio === 'number' && (
+                                                            <div className="text-[10px] text-slate-400 font-semibold">
+                                                                Share: {item.allocation_ratio}% of course net
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
+                                                <div className="text-right shrink-0">
+                                                    <div className="font-mono font-bold text-sky-700 text-xs">
+                                                        {formatBDT(netShare)}
+                                                    </div>
+                                                    {showDiscounted && (
+                                                        <div className="font-mono text-[10px] text-slate-400 line-through">
+                                                            {formatBDT(itemPrice)}
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </div>
-                                            <span className="font-mono font-bold text-slate-900 text-xs shrink-0">
-                                                {formatBDT(item.price || item.course?.price || 0)}
-                                            </span>
-                                        </div>
-                                    ))
+                                        );
+                                    })
                                 ) : (
                                     <div className="flex justify-between items-center py-2 px-3 bg-white rounded-xl border border-slate-200/70 shadow-2xs">
                                         <span className="font-bold text-slate-800 text-xs">
                                             {viewOrder.course?.title || 'Unknown Course'}
                                         </span>
                                         <span className="font-mono font-bold text-slate-900 text-xs">
-                                            {formatBDT(viewOrder.course?.price || viewOrder.original_price)}
+                                            {formatBDT(viewOrder.final_amount)}
                                         </span>
                                     </div>
                                 )}

@@ -17,6 +17,7 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\PaymentConfirmedNotification;
+use App\Services\OrderRevenueAllocator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -419,6 +420,28 @@ class OrderController extends Controller
 
         $perPage = min(max($request->integer('per_page', 15), 5), 100);
         $orders = $query->paginate($perPage);
+
+        // Attach exact proportional net share & ratio metadata to each order item for clear accounting visibility
+        $orders->getCollection()->transform(function (Order $order) {
+            $allocation = OrderRevenueAllocator::allocate($order);
+            $byItemId = [];
+            foreach ($allocation['items'] as $ai) {
+                if ($ai['order_item_id'] !== null) {
+                    $byItemId[$ai['order_item_id']] = $ai;
+                }
+            }
+            if ($order->relationLoaded('items')) {
+                foreach ($order->items as $item) {
+                    if (isset($byItemId[$item->id])) {
+                        $ai = $byItemId[$item->id];
+                        $item->setAttribute('allocated_net_price', $ai['net_share']);
+                        $item->setAttribute('allocated_discount', $ai['discount_share']);
+                        $item->setAttribute('allocation_ratio', $ai['ratio_percent']);
+                    }
+                }
+            }
+            return $order;
+        });
 
         return response()->json($orders);
     }

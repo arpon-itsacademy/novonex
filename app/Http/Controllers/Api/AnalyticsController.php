@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\LegacyWooOrder;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\OrderRevenueAllocator;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -272,21 +273,66 @@ class AnalyticsController extends Controller
                 }
             }
 
-            // 5. Live Course Sales Breakdown Table
+            // 5. Live Course Sales Breakdown Table (Proportional Ratio Allocation across multi-course & bundle orders)
             $coursesSales = [];
+            $liveNexpilotRevenue = 0.0;
             if ($includeLive) {
                 try {
-                    $coursesSales = Course::select('courses.id', 'courses.title', 'courses.price')
-                        ->leftJoin('orders', function ($join) {
-                            $join->on('courses.id', '=', 'orders.course_id')
-                                ->where('orders.payment_status', '=', Order::PAYMENT_PAID);
-                        })
-                        ->selectRaw('COUNT(orders.id) as units_sold')
-                        ->selectRaw('COALESCE(SUM(orders.original_price), 0) as gross_sales')
-                        ->selectRaw('COALESCE(SUM(orders.final_amount), 0) as net_revenue')
-                        ->groupBy('courses.id', 'courses.title', 'courses.price')
-                        ->orderByDesc('net_revenue')
-                        ->get();
+                    $allCourses = Course::select('id', 'title', 'price')->get();
+                    $courseAgg = [];
+                    foreach ($allCourses as $c) {
+                        $courseAgg[(int) $c->id] = [
+                            'id' => (int) $c->id,
+                            'title' => $c->title,
+                            'price' => round((float) $c->price, 2),
+                            'units_sold' => 0,
+                            'gross_sales' => 0.0,
+                            'discount_total' => 0.0,
+                            'net_revenue' => 0.0,
+                        ];
+                    }
+
+                    $paidOrders = Order::paid()
+                        ->with('items:id,order_id,course_id,price')
+                        ->get([
+                            'id',
+                            'course_id',
+                            'bundle_id',
+                            'original_price',
+                            'final_amount',
+                            'has_nexpilot',
+                            'nexpilot_price',
+                        ]);
+
+                    foreach ($paidOrders as $paidOrder) {
+                        $allocation = OrderRevenueAllocator::allocate($paidOrder);
+                        $liveNexpilotRevenue = round($liveNexpilotRevenue + $allocation['nexpilot_net_total'], 2);
+
+                        foreach ($allocation['items'] as $allocItem) {
+                            $cid = $allocItem['course_id'];
+                            if (! isset($courseAgg[$cid])) {
+                                // Course may be soft-deleted; still preserve its historical revenue so totals reconcile 100%
+                                $trashedCourse = Course::withTrashed()->find($cid);
+                                $courseAgg[$cid] = [
+                                    'id' => $cid,
+                                    'title' => $trashedCourse ? ($trashedCourse->title . ' (Archived)') : "Course #{$cid}",
+                                    'price' => $trashedCourse ? round((float) $trashedCourse->price, 2) : $allocItem['item_price'],
+                                    'units_sold' => 0,
+                                    'gross_sales' => 0.0,
+                                    'discount_total' => 0.0,
+                                    'net_revenue' => 0.0,
+                                ];
+                            }
+
+                            $courseAgg[$cid]['units_sold']++;
+                            $courseAgg[$cid]['gross_sales'] = round($courseAgg[$cid]['gross_sales'] + $allocItem['gross_share'], 2);
+                            $courseAgg[$cid]['discount_total'] = round($courseAgg[$cid]['discount_total'] + $allocItem['discount_share'], 2);
+                            $courseAgg[$cid]['net_revenue'] = round($courseAgg[$cid]['net_revenue'] + $allocItem['net_share'], 2);
+                        }
+                    }
+
+                    usort($courseAgg, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: $b['units_sold'] <=> $a['units_sold']);
+                    $coursesSales = array_values($courseAgg);
                 } catch (\Throwable $ce) {
                     \Log::warning('Analytics course sales query notice: ' . $ce->getMessage());
                 }
@@ -310,30 +356,47 @@ class AnalyticsController extends Controller
                         $methodAgg[$pm]['revenue'] = round($methodAgg[$pm]['revenue'] + (float) $row->total, 2);
 
                         $items = is_array($row->items) ? $row->items : [];
-                        foreach ($items as $it) {
-                            $pName = trim((string) ($it['name'] ?? 'Unknown Product'));
-                            if ($pName === '') {
-                                $pName = 'Unknown Product';
-                            }
-                            $qty = max(1, (int) ($it['quantity'] ?? 1));
-                            $sub = (float) ($it['subtotal'] ?? 0);
-                            $tot = (float) ($it['total'] ?? 0);
+                        $itemCount = count($items);
+                        if ($itemCount > 0) {
+                            $rawItemTotals = array_map(fn ($it) => max(0.0, (float) ($it['total'] ?? 0)), $items);
+                            $rawItemSubtotals = array_map(fn ($it) => max(0.0, (float) ($it['subtotal'] ?? 0)), $items);
+                            $sumItemTotals = round(array_sum($rawItemTotals), 2);
+                            $orderTotal = round(max(0.0, (float) $row->total), 2);
 
-                            if (! isset($productAgg[$pName])) {
-                                $productAgg[$pName] = [
-                                    'title' => $pName,
-                                    'units_sold' => 0,
-                                    'paid_units' => 0,
-                                    'gross_sales' => 0.0,
-                                    'net_revenue' => 0.0,
-                                ];
+                            // If WooCommerce order total differs from sum of line item totals (e.g. cart-level coupon/adjustment),
+                            // allocate proportionally so sum of product revenues matches legacy_revenue exactly.
+                            $allocatedTotals = abs($sumItemTotals - $orderTotal) > 0.01
+                                ? OrderRevenueAllocator::distributeProportional(
+                                    $orderTotal,
+                                    $sumItemTotals > 0 ? $rawItemTotals : $rawItemSubtotals
+                                )
+                                : $rawItemTotals;
+
+                            foreach ($items as $idx => $it) {
+                                $pName = trim((string) ($it['name'] ?? 'Unknown Product'));
+                                if ($pName === '') {
+                                    $pName = 'Unknown Product';
+                                }
+                                $qty = max(1, (int) ($it['quantity'] ?? 1));
+                                $sub = $rawItemSubtotals[$idx];
+                                $tot = $allocatedTotals[$idx];
+
+                                if (! isset($productAgg[$pName])) {
+                                    $productAgg[$pName] = [
+                                        'title' => $pName,
+                                        'units_sold' => 0,
+                                        'paid_units' => 0,
+                                        'gross_sales' => 0.0,
+                                        'net_revenue' => 0.0,
+                                    ];
+                                }
+                                $productAgg[$pName]['units_sold'] += $qty;
+                                if ($tot > 0) {
+                                    $productAgg[$pName]['paid_units'] += $qty;
+                                }
+                                $productAgg[$pName]['gross_sales'] = round($productAgg[$pName]['gross_sales'] + $sub, 2);
+                                $productAgg[$pName]['net_revenue'] = round($productAgg[$pName]['net_revenue'] + $tot, 2);
                             }
-                            $productAgg[$pName]['units_sold'] += $qty;
-                            if ($tot > 0) {
-                                $productAgg[$pName]['paid_units'] += $qty;
-                            }
-                            $productAgg[$pName]['gross_sales'] = round($productAgg[$pName]['gross_sales'] + $sub, 2);
-                            $productAgg[$pName]['net_revenue'] = round($productAgg[$pName]['net_revenue'] + $tot, 2);
                         }
                     }
 
@@ -375,6 +438,7 @@ class AnalyticsController extends Controller
                 'summary' => [
                     'total_revenue' => round($totalRevenue, 2),
                     'live_revenue' => round($liveTotalRevenue, 2),
+                    'live_nexpilot_revenue' => round($liveNexpilotRevenue, 2),
                     'legacy_revenue' => round($legacyTotalRevenue, 2),
                     'today_revenue' => $todayRevenue,
                     'yesterday_revenue' => $yesterdayRevenue,

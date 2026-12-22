@@ -294,9 +294,18 @@ export const AdminAnalyticsPage: React.FC = () => {
             {/* Live Course Sales Breakdown Table */}
             {source !== 'legacy' && (
                 <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <h3 className="text-base font-bold text-slate-900">Live Course Sales Breakdown (nexcourses.com)</h3>
-                        <span className="text-xs text-slate-400">Aggregated from live order records</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 className="text-base font-bold text-slate-900">Live Course Sales Breakdown (nexcourses.com)</h3>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                                Multi-course cart &amp; bundle discounts, coupons, and reward points are divided proportionally across each course by price ratio.
+                            </p>
+                        </div>
+                        {Number(summary?.live_nexpilot_revenue || 0) > 0 && (
+                            <span className="text-xs font-bold text-indigo-600 shrink-0">
+                                + NexPilot AI Add-on: {formatBDT(summary.live_nexpilot_revenue)}
+                            </span>
+                        )}
                     </div>
 
                     <div className="overflow-x-auto">
@@ -307,23 +316,49 @@ export const AdminAnalyticsPage: React.FC = () => {
                                     <th className="py-3 px-4">Regular Price</th>
                                     <th className="py-3 px-4">Units Sold</th>
                                     <th className="py-3 px-4">Gross Sales</th>
-                                    <th className="py-3 px-4 rounded-r-lg">Net Revenue</th>
+                                    <th className="py-3 px-4">Discounts / Points</th>
+                                    <th className="py-3 px-4 rounded-r-lg">Net Revenue (Ratio Share)</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
                                 {course_sales && course_sales.length > 0 ? (
-                                    course_sales.map((cs: any) => (
-                                        <tr key={cs.id} className="hover:bg-slate-50/60">
-                                            <td className="py-3.5 px-4 font-bold text-slate-900">{cs.title}</td>
-                                            <td className="py-3.5 px-4">{formatBDT(cs.price)}</td>
-                                            <td className="py-3.5 px-4 font-bold">{cs.units_sold} Units</td>
-                                            <td className="py-3.5 px-4">{formatBDT(cs.gross_sales)}</td>
-                                            <td className="py-3.5 px-4 font-bold text-sky-600">{formatBDT(cs.net_revenue)}</td>
+                                    <>
+                                        {course_sales.map((cs: any) => {
+                                            const disc = typeof cs.discount_total === 'number'
+                                                ? cs.discount_total
+                                                : Math.max(0, Number(cs.gross_sales || 0) - Number(cs.net_revenue || 0));
+                                            return (
+                                                <tr key={cs.id} className="hover:bg-slate-50/60">
+                                                    <td className="py-3.5 px-4 font-bold text-slate-900">{cs.title}</td>
+                                                    <td className="py-3.5 px-4">{formatBDT(cs.price)}</td>
+                                                    <td className="py-3.5 px-4 font-bold">{cs.units_sold} Units</td>
+                                                    <td className="py-3.5 px-4">{formatBDT(cs.gross_sales)}</td>
+                                                    <td className="py-3.5 px-4 text-rose-600">
+                                                        {disc > 0 ? `- ${formatBDT(disc)}` : '—'}
+                                                    </td>
+                                                    <td className="py-3.5 px-4 font-bold text-sky-600">{formatBDT(cs.net_revenue)}</td>
+                                                </tr>
+                                            );
+                                        })}
+                                        <tr className="bg-slate-50/90 font-black text-slate-900 border-t-2 border-slate-200">
+                                            <td className="py-3.5 px-4" colSpan={2}>Total Live Courses</td>
+                                            <td className="py-3.5 px-4">
+                                                {course_sales.reduce((acc: number, c: any) => acc + Number(c.units_sold || 0), 0)} Units
+                                            </td>
+                                            <td className="py-3.5 px-4">
+                                                {formatBDT(course_sales.reduce((acc: number, c: any) => acc + Number(c.gross_sales || 0), 0))}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-rose-600">
+                                                - {formatBDT(course_sales.reduce((acc: number, c: any) => acc + Number(c.discount_total ?? Math.max(0, Number(c.gross_sales || 0) - Number(c.net_revenue || 0))), 0))}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-sky-700">
+                                                {formatBDT(course_sales.reduce((acc: number, c: any) => acc + Number(c.net_revenue || 0), 0))}
+                                            </td>
                                         </tr>
-                                    ))
+                                    </>
                                 ) : (
                                     <tr>
-                                        <td colSpan={5} className="py-6 text-center text-slate-400">No sales data found.</td>
+                                        <td colSpan={6} className="py-6 text-center text-slate-400">No sales data found.</td>
                                     </tr>
                                 )}
                             </tbody>

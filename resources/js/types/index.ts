@@ -169,6 +169,9 @@ export interface OrderItem {
     order_id: number;
     course_id: number;
     price: number;
+    allocated_net_price?: number;
+    allocated_discount?: number;
+    allocation_ratio?: number;
     course?: Course;
 }
 
