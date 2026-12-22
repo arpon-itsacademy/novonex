@@ -334,6 +334,318 @@ body, input, textarea, select, button {
 /* Smooth color transitions when toggling theme */
 html.dark {
     color-scheme: dark;
+    background-color: #020617;
+    color: #f1f5f9;
+}
+
+/* =====================================================================
+ * Global Dark Mode Surface, Border, Text & Chart Normalization
+ * Fixes white/bright boxes across Admin, Teacher, Student & Public pages
+ * while respecting any element with explicit dark:* Tailwind classes.
+ * ===================================================================== */
+html.dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+}
+
+/* Primary white cards / boxes / modals / tables (excluding tiny indicator dots) */
+html.dark .bg-white:not([class*="dark:bg-"]):not(.w-1):not(.w-1\.5):not(.w-2):not(.w-2\.5):not(.no-dark-invert) {
+    background-color: #0f172a !important;
+}
+
+html.dark .bg-white\/95:not([class*="dark:bg-"]),
+html.dark .bg-white\/90:not([class*="dark:bg-"]),
+html.dark .bg-white\/85:not([class*="dark:bg-"]),
+html.dark .bg-white\/80:not([class*="dark:bg-"]),
+html.dark .bg-white\/75:not([class*="dark:bg-"]),
+html.dark .bg-white\/70:not([class*="dark:bg-"]),
+html.dark .bg-white\/60:not([class*="dark:bg-"]) {
+    background-color: rgba(15, 23, 42, 0.92) !important;
+}
+
+/* Secondary light surfaces: table headers, nested panels, inputs, footers */
+html.dark .bg-slate-50:not([class*="dark:bg-"]),
+html.dark .bg-gray-50:not([class*="dark:bg-"]),
+html.dark .bg-zinc-50:not([class*="dark:bg-"]),
+html.dark .bg-neutral-50:not([class*="dark:bg-"]) {
+    background-color: #162032 !important;
+}
+
+html.dark .bg-slate-50\/90:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/70:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/50:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/40:not([class*="dark:bg-"]),
+html.dark .bg-gray-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-gray-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-gray-50\/50:not([class*="dark:bg-"]) {
+    background-color: rgba(22, 32, 50, 0.85) !important;
+}
+
+/* Tertiary surfaces: segmented tabs, pills, muted buttons */
+html.dark .bg-slate-100:not([class*="dark:bg-"]),
+html.dark .bg-slate-100\/90:not([class*="dark:bg-"]),
+html.dark .bg-slate-100\/80:not([class*="dark:bg-"]),
+html.dark .bg-slate-100\/70:not([class*="dark:bg-"]),
+html.dark .bg-gray-100:not([class*="dark:bg-"]),
+html.dark .bg-zinc-100:not([class*="dark:bg-"]) {
+    background-color: #1e293b !important;
+}
+
+html.dark .bg-slate-200:not([class*="dark:bg-"]),
+html.dark .bg-slate-200\/80:not([class*="dark:bg-"]),
+html.dark .bg-slate-200\/70:not([class*="dark:bg-"]),
+html.dark .bg-gray-200:not([class*="dark:bg-"]) {
+    background-color: #334155 !important;
+}
+
+/* Soft tinted light banners & badges (blue/sky/indigo/emerald/green/cyan -> azure glass) */
+html.dark .bg-sky-50:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/90:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/70:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/50:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/40:not([class*="dark:bg-"]),
+html.dark .bg-blue-50:not([class*="dark:bg-"]),
+html.dark .bg-blue-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-blue-50\/50:not([class*="dark:bg-"]),
+html.dark .bg-indigo-50:not([class*="dark:bg-"]),
+html.dark .bg-indigo-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-indigo-50\/50:not([class*="dark:bg-"]),
+html.dark .bg-emerald-50:not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/90:not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/50:not([class*="dark:bg-"]),
+html.dark .bg-green-50:not([class*="dark:bg-"]),
+html.dark .bg-cyan-50:not([class*="dark:bg-"]) {
+    background-color: rgba(37, 162, 238, 0.14) !important;
+}
+
+html.dark .bg-sky-100:not([class*="dark:bg-"]),
+html.dark .bg-blue-100:not([class*="dark:bg-"]),
+html.dark .bg-indigo-100:not([class*="dark:bg-"]),
+html.dark .bg-emerald-100:not([class*="dark:bg-"]),
+html.dark .bg-green-100:not([class*="dark:bg-"]),
+html.dark .bg-cyan-100:not([class*="dark:bg-"]) {
+    background-color: rgba(37, 162, 238, 0.22) !important;
+}
+
+/* Soft crimson/amber/rose/purple light banners & badges -> subtle crimson glass */
+html.dark .bg-rose-50:not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-red-50:not([class*="dark:bg-"]),
+html.dark .bg-amber-50:not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/90:not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-orange-50:not([class*="dark:bg-"]),
+html.dark .bg-purple-50:not([class*="dark:bg-"]),
+html.dark .bg-purple-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-purple-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-violet-50:not([class*="dark:bg-"]),
+html.dark .bg-yellow-50:not([class*="dark:bg-"]) {
+    background-color: rgba(224, 67, 55, 0.14) !important;
+}
+
+html.dark .bg-rose-100:not([class*="dark:bg-"]),
+html.dark .bg-red-100:not([class*="dark:bg-"]),
+html.dark .bg-amber-100:not([class*="dark:bg-"]),
+html.dark .bg-orange-100:not([class*="dark:bg-"]),
+html.dark .bg-purple-100:not([class*="dark:bg-"]),
+html.dark .bg-violet-100:not([class*="dark:bg-"]),
+html.dark .bg-yellow-100:not([class*="dark:bg-"]) {
+    background-color: rgba(224, 67, 55, 0.22) !important;
+}
+
+/* Light pastel gradients (from-*-50 / via-white / to-white) without explicit dark gradient overrides */
+html.dark [class*="from-indigo-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-sky-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-emerald-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-blue-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-amber-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-rose-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-purple-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="from-slate-50"]:not([class*="dark:from-"]):not([class*="dark:to-"]):not([class*="to-transparent"]),
+html.dark [class*="to-white"]:not([class*="dark:to-"]):not([class*="dark:from-"]):not([class*="to-white/"]):not([class*="via-transparent"]) {
+    background-image: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.98)) !important;
+}
+
+/* Dark-on-dark button visibility inside main content */
+html.dark main .bg-slate-900:not([class*="dark:bg-"]) {
+    background-color: #1e293b !important;
+    border-color: #334155 !important;
+}
+
+/* Hover states on light surfaces */
+html.dark .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-slate-50\/60:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-slate-50\/80:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-gray-50:not([class*="dark:hover:bg-"]):hover {
+    background-color: rgba(30, 41, 59, 0.72) !important;
+}
+
+html.dark .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-slate-200:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-white:not([class*="dark:hover:bg-"]):hover {
+    background-color: #334155 !important;
+}
+
+html.dark .hover\:bg-sky-50:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-sky-50\/60:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-sky-100:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-indigo-50:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-indigo-100:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-emerald-50:not([class*="dark:hover:bg-"]):hover {
+    background-color: rgba(37, 162, 238, 0.22) !important;
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-100:not([class*="dark:border-"]),
+html.dark .border-gray-100:not([class*="dark:border-"]) {
+    border-color: #1e293b !important;
+}
+
+html.dark .border-slate-200:not([class*="dark:border-"]),
+html.dark .border-slate-200\/90:not([class*="dark:border-"]),
+html.dark .border-slate-200\/80:not([class*="dark:border-"]),
+html.dark .border-slate-200\/70:not([class*="dark:border-"]),
+html.dark .border-slate-200\/60:not([class*="dark:border-"]),
+html.dark .border-gray-200:not([class*="dark:border-"]),
+html.dark .border-slate-300:not([class*="dark:border-"]),
+html.dark .border-gray-300:not([class*="dark:border-"]) {
+    border-color: #273549 !important;
+}
+
+html.dark .border-sky-200:not([class*="dark:border-"]),
+html.dark .border-sky-200\/80:not([class*="dark:border-"]),
+html.dark .border-sky-200\/60:not([class*="dark:border-"]),
+html.dark .border-indigo-200:not([class*="dark:border-"]),
+html.dark .border-indigo-200\/80:not([class*="dark:border-"]),
+html.dark .border-indigo-200\/70:not([class*="dark:border-"]),
+html.dark .border-indigo-200\/60:not([class*="dark:border-"]),
+html.dark .border-emerald-200:not([class*="dark:border-"]),
+html.dark .border-emerald-200\/80:not([class*="dark:border-"]),
+html.dark .border-blue-200:not([class*="dark:border-"]) {
+    border-color: rgba(37, 162, 238, 0.35) !important;
+}
+
+html.dark .border-rose-200:not([class*="dark:border-"]),
+html.dark .border-red-200:not([class*="dark:border-"]),
+html.dark .border-amber-200:not([class*="dark:border-"]),
+html.dark .border-amber-200\/80:not([class*="dark:border-"]),
+html.dark .border-purple-200:not([class*="dark:border-"]),
+html.dark .border-purple-200\/80:not([class*="dark:border-"]) {
+    border-color: rgba(224, 67, 55, 0.38) !important;
+}
+
+html.dark .divide-slate-100:not([class*="dark:divide-"]) > :not(:last-child),
+html.dark .divide-slate-200:not([class*="dark:divide-"]) > :not(:last-child),
+html.dark .divide-gray-100:not([class*="dark:divide-"]) > :not(:last-child),
+html.dark .divide-gray-200:not([class*="dark:divide-"]) > :not(:last-child) {
+    border-color: #1e293b !important;
+}
+
+/* Text colors for elements without explicit dark:text-* */
+html.dark .text-slate-950:not([class*="dark:text-"]),
+html.dark .text-slate-900:not([class*="dark:text-"]),
+html.dark .text-gray-900:not([class*="dark:text-"]),
+html.dark .text-zinc-900:not([class*="dark:text-"]),
+html.dark .text-black:not([class*="dark:text-"]) {
+    color: #f1f5f9 !important;
+}
+
+html.dark .text-slate-800:not([class*="dark:text-"]),
+html.dark .text-gray-800:not([class*="dark:text-"]) {
+    color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-700:not([class*="dark:text-"]),
+html.dark .text-gray-700:not([class*="dark:text-"]) {
+    color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-600:not([class*="dark:text-"]),
+html.dark .text-gray-600:not([class*="dark:text-"]) {
+    color: #94a3b8 !important;
+}
+
+html.dark .text-slate-500:not([class*="dark:text-"]),
+html.dark .text-gray-500:not([class*="dark:text-"]) {
+    color: #94a3b8 !important;
+}
+
+html.dark .text-sky-950:not([class*="dark:text-"]),
+html.dark .text-sky-900:not([class*="dark:text-"]),
+html.dark .text-sky-800:not([class*="dark:text-"]),
+html.dark .text-sky-700:not([class*="dark:text-"]),
+html.dark .text-indigo-950:not([class*="dark:text-"]),
+html.dark .text-indigo-900:not([class*="dark:text-"]),
+html.dark .text-indigo-800:not([class*="dark:text-"]),
+html.dark .text-indigo-700:not([class*="dark:text-"]),
+html.dark .text-emerald-950:not([class*="dark:text-"]),
+html.dark .text-emerald-900:not([class*="dark:text-"]),
+html.dark .text-emerald-800:not([class*="dark:text-"]),
+html.dark .text-emerald-700:not([class*="dark:text-"]),
+html.dark .text-blue-900:not([class*="dark:text-"]),
+html.dark .text-blue-800:not([class*="dark:text-"]),
+html.dark .text-blue-700:not([class*="dark:text-"]),
+html.dark .text-green-800:not([class*="dark:text-"]),
+html.dark .text-green-700:not([class*="dark:text-"]) {
+    color: #7bcbf4 !important;
+}
+
+html.dark .text-rose-900:not([class*="dark:text-"]),
+html.dark .text-rose-800:not([class*="dark:text-"]),
+html.dark .text-rose-700:not([class*="dark:text-"]),
+html.dark .text-red-800:not([class*="dark:text-"]),
+html.dark .text-red-700:not([class*="dark:text-"]),
+html.dark .text-amber-900:not([class*="dark:text-"]),
+html.dark .text-amber-800:not([class*="dark:text-"]),
+html.dark .text-amber-700:not([class*="dark:text-"]),
+html.dark .text-purple-900:not([class*="dark:text-"]),
+html.dark .text-purple-800:not([class*="dark:text-"]),
+html.dark .text-purple-700:not([class*="dark:text-"]) {
+    color: #f5a6a0 !important;
+}
+
+/* Form controls & native dropdown options in dark mode */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([class*="dark:bg-"]):not(.bg-transparent),
+html.dark select:not([class*="dark:bg-"]):not(.bg-transparent),
+html.dark textarea:not([class*="dark:bg-"]):not(.bg-transparent) {
+    background-color: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: #64748b;
+}
+
+html.dark option {
+    background-color: #0f172a;
+    color: #f1f5f9;
+}
+
+/* Recharts dark mode tooltips & grid lines */
+html.dark .recharts-default-tooltip {
+    background-color: #0f172a !important;
+    border: 1px solid #334155 !important;
+    border-radius: 0.75rem !important;
+    color: #f1f5f9 !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark .recharts-tooltip-label {
+    color: #cbd5e1 !important;
+    font-weight: 700;
+}
+
+html.dark .recharts-cartesian-grid line {
+    stroke: #1e293b !important;
 }
 
 /* Math and Word-style Rich Content Rendering */

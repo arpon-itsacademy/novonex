@@ -43,7 +43,9 @@ import {
     Gem,
     MessageSquareWarning,
     Star,
-    Wallet
+    Wallet,
+    PanelLeftClose,
+    PanelLeftOpen
 } from 'lucide-react';
 
 export const DashboardLayout: React.FC = () => {
@@ -53,6 +55,13 @@ export const DashboardLayout: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem('novonex_admin_sidebar_collapsed') === '1';
+        } catch {
+            return false;
+        }
+    });
     const [logoError, setLogoError] = useState(false);
     const logoUrl = settings?.logo_url || settings?.header_settings?.logo_url;
     const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -60,10 +69,28 @@ export const DashboardLayout: React.FC = () => {
     const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
     const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
 
+    const toggleSidebarCollapsed = () => {
+        setSidebarCollapsed(prev => {
+            const next = !prev;
+            try {
+                localStorage.setItem('novonex_admin_sidebar_collapsed', next ? '1' : '0');
+            } catch {}
+            return next;
+        });
+    };
+
     const toggleSubmenu = (path: string, e?: React.MouseEvent) => {
         if (e) {
             e.preventDefault();
             e.stopPropagation();
+        }
+        if (sidebarCollapsed) {
+            setSidebarCollapsed(false);
+            try {
+                localStorage.setItem('novonex_admin_sidebar_collapsed', '0');
+            } catch {}
+            setExpandedMenu(path);
+            return;
         }
         setExpandedMenu(prev => (prev === path ? null : path));
     };
@@ -381,35 +408,69 @@ export const DashboardLayout: React.FC = () => {
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex transition-colors duration-150">
             {/* Desktop Left Sidebar */}
-            <aside className="hidden lg:flex flex-col w-72 bg-slate-900 border-r border-slate-800 text-slate-300 select-none shrink-0">
-                <div className="h-20 px-6 flex items-center justify-between border-b border-slate-800/80">
-                    <Link to={user.role === 'admin' ? '/admin' : user.role === 'teacher' ? '/teacher' : '/student'} className="flex items-center gap-3">
-                        {logoUrl && !logoError ? (
-                            <img
-                                src={logoUrl}
-                                alt={settings?.site_name || 'NovoNex'}
-                                className="h-10 w-auto max-w-[190px] object-contain"
-                                onError={() => setLogoError(true)}
-                            />
-                        ) : (
-                            <>
-                                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-amber-500 flex items-center justify-center text-white shadow-md shadow-sky-500/20">
-                                    <BookOpen className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <span className="text-xl font-black text-white tracking-tight">
-                                        {settings?.site_name ? settings.site_name.split(' ')[0] : 'NovoNex'}
-                                    </span>
-                                    <span className="block text-[10px] font-bold text-sky-400 uppercase tracking-widest -mt-1">
-                                        {user.custom_role ? user.custom_role.name : user.role === 'admin' ? t.nav.adminPanel : user.role === 'teacher' ? t.nav.instructorPortal : t.nav.studentHub}
-                                    </span>
-                                </div>
-                            </>
-                        )}
-                    </Link>
+            <aside
+                className={`hidden lg:flex flex-col sticky top-0 h-screen bg-slate-900 border-r border-slate-800 text-slate-300 select-none shrink-0 transition-all duration-200 ${
+                    sidebarCollapsed ? 'w-20' : 'w-72'
+                }`}
+            >
+                <div
+                    className={`h-20 flex items-center border-b border-slate-800/80 shrink-0 ${
+                        sidebarCollapsed ? 'px-3 justify-center' : 'px-5 justify-between gap-2'
+                    }`}
+                >
+                    {!sidebarCollapsed ? (
+                        <>
+                            <Link
+                                to={user.role === 'admin' ? '/admin' : user.role === 'teacher' ? '/teacher' : '/student'}
+                                className="flex items-center gap-3 min-w-0"
+                            >
+                                {logoUrl && !logoError ? (
+                                    <img
+                                        src={logoUrl}
+                                        alt={settings?.site_name || 'NovoNex'}
+                                        className="h-9 w-auto max-w-[165px] object-contain"
+                                        onError={() => setLogoError(true)}
+                                    />
+                                ) : (
+                                    <>
+                                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-amber-500 flex items-center justify-center text-white shadow-md shadow-sky-500/20 shrink-0">
+                                            <BookOpen className="w-5 h-5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <span className="text-xl font-black text-white tracking-tight block truncate">
+                                                {settings?.site_name ? settings.site_name.split(' ')[0] : 'NovoNex'}
+                                            </span>
+                                            <span className="block text-[10px] font-bold text-sky-400 uppercase tracking-widest -mt-1 truncate">
+                                                {user.custom_role ? user.custom_role.name : user.role === 'admin' ? t.nav.adminPanel : user.role === 'teacher' ? t.nav.instructorPortal : t.nav.studentHub}
+                                            </span>
+                                        </div>
+                                    </>
+                                )}
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={toggleSidebarCollapsed}
+                                title="Collapse sidebar to icons"
+                                aria-label="Collapse sidebar"
+                                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                            >
+                                <PanelLeftClose className="w-5 h-5" />
+                            </button>
+                        </>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={toggleSidebarCollapsed}
+                            title="Expand sidebar"
+                            aria-label="Expand sidebar"
+                            className="w-11 h-11 rounded-xl bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                            <PanelLeftOpen className="w-5 h-5" />
+                        </button>
+                    )}
                 </div>
 
-                <div className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+                <div className={`flex-1 py-5 space-y-1.5 overflow-y-auto ${sidebarCollapsed ? 'px-2.5' : 'px-4'}`}>
                     {navLinks.map((item) => {
                         const Icon = item.icon;
                         const hasChildren = Boolean(item.children && item.children.length > 0);
@@ -427,49 +488,63 @@ export const DashboardLayout: React.FC = () => {
                                     <button
                                         type="button"
                                         onClick={() => toggleSubmenu(item.path)}
-                                        className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${
+                                        title={item.title}
+                                        aria-label={item.title}
+                                        className={`w-full flex items-center rounded-xl font-semibold text-sm transition-all cursor-pointer ${
+                                            sidebarCollapsed
+                                                ? 'justify-center px-0 py-3'
+                                                : 'justify-between px-4 py-3'
+                                        } ${
                                             isActive
-                                                ? 'bg-slate-800/80 text-sky-400'
+                                                ? (sidebarCollapsed ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30' : 'bg-slate-800/80 text-sky-400')
                                                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                                         }`}
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <Icon className="w-5 h-5" />
-                                            <span>{item.title}</span>
+                                        <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
+                                            <Icon className="w-5 h-5 shrink-0" />
+                                            {!sidebarCollapsed && <span className="truncate">{item.title}</span>}
                                         </div>
-                                        <div
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                toggleSubmenu(item.path);
-                                            }}
-                                            className="p-1 rounded-lg hover:bg-slate-700/50 transition-colors"
-                                            title={isExpanded ? 'Collapse' : 'Expand'}
-                                        >
-                                            {isExpanded ? (
-                                                <ChevronDown className="w-4 h-4 opacity-80 transition-transform duration-200" />
-                                            ) : (
-                                                <ChevronRight className="w-4 h-4 opacity-50 transition-transform duration-200" />
-                                            )}
-                                        </div>
+                                        {!sidebarCollapsed && (
+                                            <div
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    toggleSubmenu(item.path);
+                                                }}
+                                                className="p-1 rounded-lg hover:bg-slate-700/50 transition-colors shrink-0"
+                                                title={isExpanded ? 'Collapse' : 'Expand'}
+                                            >
+                                                {isExpanded ? (
+                                                    <ChevronDown className="w-4 h-4 opacity-80 transition-transform duration-200" />
+                                                ) : (
+                                                    <ChevronRight className="w-4 h-4 opacity-50 transition-transform duration-200" />
+                                                )}
+                                            </div>
+                                        )}
                                     </button>
                                 ) : (
                                     <Link
                                         to={item.path}
-                                        className={`flex items-center justify-between px-4 py-3 rounded-xl font-semibold text-sm transition-all ${
+                                        title={item.title}
+                                        aria-label={item.title}
+                                        className={`flex items-center rounded-xl font-semibold text-sm transition-all ${
+                                            sidebarCollapsed
+                                                ? 'justify-center px-0 py-3'
+                                                : 'justify-between px-4 py-3'
+                                        } ${
                                             isActive
                                                 ? 'bg-sky-600 text-white shadow-md shadow-sky-600/30'
                                                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                                         }`}
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <Icon className="w-5 h-5" />
-                                            <span>{item.title}</span>
+                                        <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 min-w-0'}`}>
+                                            <Icon className="w-5 h-5 shrink-0" />
+                                            {!sidebarCollapsed && <span className="truncate">{item.title}</span>}
                                         </div>
-                                        {isActive && <ChevronRight className="w-4 h-4 opacity-70" />}
+                                        {!sidebarCollapsed && isActive && <ChevronRight className="w-4 h-4 opacity-70 shrink-0" />}
                                     </Link>
                                 )}
 
-                                {hasChildren && isExpanded && (
+                                {hasChildren && isExpanded && !sidebarCollapsed && (
                                     <div className="pl-6 pt-1 space-y-1 animate-in fade-in slide-in-from-top-1 duration-200">
                                         {item.children?.map(child => {
                                             const isSelected = location.pathname === child.path || (
@@ -497,8 +572,8 @@ export const DashboardLayout: React.FC = () => {
                                                             : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                                                     }`}
                                                 >
-                                                    <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-slate-500'}`} />
-                                                    <span>{child.title}</span>
+                                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-white' : 'bg-slate-500'}`} />
+                                                    <span className="truncate">{child.title}</span>
                                                 </Link>
                                             );
                                         })}
@@ -510,42 +585,61 @@ export const DashboardLayout: React.FC = () => {
                 </div>
 
                 {/* Bottom User Box */}
-                <div className="p-4 border-t border-slate-800 bg-slate-950/40">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3 truncate">
-                            <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 font-bold flex items-center justify-center text-sm border border-sky-500/30">
+                <div className={`border-t border-slate-800 bg-slate-950/40 shrink-0 ${sidebarCollapsed ? 'p-3' : 'p-4'}`}>
+                    {sidebarCollapsed ? (
+                        <div className="flex flex-col items-center gap-2.5">
+                            <div
+                                title={`${user.name} (${user.role})`}
+                                className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 font-bold flex items-center justify-center text-sm border border-sky-500/30"
+                            >
                                 {user.name.charAt(0)}
                             </div>
-                            <div className="truncate">
-                                <div className="text-sm font-bold text-white truncate">{user.name}</div>
-                                <div className="text-xs text-slate-400 capitalize flex items-center gap-1">
-                                    {user.custom_role ? (
-                                        <>
-                                            <Shield className="w-3 h-3 text-purple-400" />
-                                            <span>{user.custom_role.name}</span>
-                                        </>
-                                    ) : user.role === 'admin' ? (
-                                        <>
-                                            <Shield className="w-3 h-3 text-amber-400" />
-                                            <span>Admin</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <GraduationCap className="w-3 h-3 text-sky-400" />
-                                            <span>{user.role}</span>
-                                        </>
-                                    )}
+                            <button
+                                onClick={logout}
+                                title={t.sidebar.logout}
+                                aria-label={t.sidebar.logout}
+                                className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
+                            >
+                                <LogOut className="w-5 h-5" />
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3 truncate">
+                                <div className="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 font-bold flex items-center justify-center text-sm border border-sky-500/30 shrink-0">
+                                    {user.name.charAt(0)}
+                                </div>
+                                <div className="truncate">
+                                    <div className="text-sm font-bold text-white truncate">{user.name}</div>
+                                    <div className="text-xs text-slate-400 capitalize flex items-center gap-1">
+                                        {user.custom_role ? (
+                                            <>
+                                                <Shield className="w-3 h-3 text-purple-400" />
+                                                <span>{user.custom_role.name}</span>
+                                            </>
+                                        ) : user.role === 'admin' ? (
+                                            <>
+                                                <Shield className="w-3 h-3 text-amber-400" />
+                                                <span>Admin</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <GraduationCap className="w-3 h-3 text-sky-400" />
+                                                <span>{user.role}</span>
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
+                            <button
+                                onClick={logout}
+                                title={t.sidebar.logout}
+                                className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer shrink-0"
+                            >
+                                <LogOut className="w-5 h-5" />
+                            </button>
                         </div>
-                        <button
-                            onClick={logout}
-                            title={t.sidebar.logout}
-                            className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
-                        >
-                            <LogOut className="w-5 h-5" />
-                        </button>
-                    </div>
+                    )}
                 </div>
             </aside>
 
@@ -559,6 +653,15 @@ export const DashboardLayout: React.FC = () => {
                             className="lg:hidden p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
                             <Menu className="w-6 h-6" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={toggleSidebarCollapsed}
+                            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar to icons'}
+                            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                            className="hidden lg:inline-flex p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                            {sidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
                         </button>
                         <h1 className="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">
                             {user.custom_role ? `${user.custom_role.name} Control Panel` : user.role === 'admin' ? 'Admin Control Center' : user.role === 'teacher' ? 'Instructor Dashboard' : 'Student Dashboard'}
