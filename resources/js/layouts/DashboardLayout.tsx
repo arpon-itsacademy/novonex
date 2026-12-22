@@ -42,7 +42,8 @@ import {
     Award,
     Gem,
     MessageSquareWarning,
-    Star
+    Star,
+    Wallet
 } from 'lucide-react';
 
 export const DashboardLayout: React.FC = () => {
@@ -283,6 +284,7 @@ export const DashboardLayout: React.FC = () => {
                     ]
                 },
                 { title: t.sidebar.analytics, path: '/admin/analytics', icon: BarChart3, permission: 'analytics.view' },
+                { title: 'Teachers Earnings', path: '/admin/teachers-earnings', icon: Wallet, permission: 'analytics.view' },
                 { 
                     title: t.sidebar.sms, 
                     path: '/admin/sms', 

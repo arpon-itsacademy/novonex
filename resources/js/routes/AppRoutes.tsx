@@ -32,6 +32,7 @@ import { AdminUserCreatePage } from '../pages/admin/AdminUserCreatePage';
 import { AdminRolesPage } from '../pages/admin/roles/AdminRolesPage';
 import { AdminOrdersPage } from '../pages/admin/AdminOrdersPage';
 import { AdminAnalyticsPage } from '../pages/admin/AdminAnalyticsPage';
+import { AdminTeachersEarningsPage } from '../pages/admin/AdminTeachersEarningsPage';
 import { AdminSmsPage } from '../pages/admin/AdminSmsPage';
 import { AdminSmsGatewayConditionPage } from '../pages/admin/AdminSmsGatewayConditionPage';
 import { AdminAutoSmsPushPage } from '../pages/admin/AdminAutoSmsPushPage';
@@ -179,6 +180,7 @@ export const AppRoutes: React.FC = () => {
                 <Route path="affiliate/courses" element={<AdminAffiliateCourseSettingsPage />} />
                 <Route path="affiliate/members" element={<AdminAffiliateMembersPage />} />
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
+                <Route path="teachers-earnings" element={<AdminTeachersEarningsPage />} />
                 <Route path="sms" element={<AdminSmsPage />} />
                 <Route path="sms/marketing" element={<AdminSmsMarketingPage />} />
                 <Route path="sms/auto-push" element={<AdminAutoSmsPushPage />} />

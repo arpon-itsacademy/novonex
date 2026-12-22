@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\LessonCommentController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\AdminLegacyOrderController;
+use App\Http\Controllers\Api\AdminTeacherEarningsController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\AdminPageController;
 use App\Http\Controllers\Api\PublicPageController;
@@ -489,6 +490,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Analytics
         Route::get('analytics', [AnalyticsController::class, 'getStats']);
+
+        // Teachers Earnings & Payout Calculator
+        Route::prefix('teachers-earnings')->group(function () {
+            Route::get('targets', [AdminTeacherEarningsController::class, 'targets']);
+            Route::get('report', [AdminTeacherEarningsController::class, 'report']);
+            Route::get('export-csv', [AdminTeacherEarningsController::class, 'exportCsv']);
+        });
 
         // SMS Settings & Configuration
         Route::get('sms-settings', [SmsSettingsController::class, 'getSettings']);
