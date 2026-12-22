@@ -119,12 +119,21 @@ export const AdminDashboardPage: React.FC = () => {
                     <div>
                         <span className="text-xs font-bold text-slate-400 block mb-1">Total Revenue Earned</span>
                         <div className="text-2xl font-black text-slate-900">{formatBDT(summary.total_revenue)}</div>
-                        <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-0.5 mt-1">
-                            <TrendingUp className="w-3.5 h-3.5" />
-                            This Month: {formatBDT(summary.this_month_revenue)}
-                        </span>
+                        {Number(summary.legacy_revenue || 0) > 0 ? (
+                            <span className="text-[11px] font-semibold text-slate-500 block mt-1">
+                                Live: <strong className="text-slate-700">{formatBDT(summary.live_revenue || 0)}</strong> • Old:{' '}
+                                <Link to="/admin/orders?tab=legacy" className="text-indigo-600 hover:underline font-bold">
+                                    {formatBDT(summary.legacy_revenue || 0)}
+                                </Link>
+                            </span>
+                        ) : (
+                            <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-0.5 mt-1">
+                                <TrendingUp className="w-3.5 h-3.5" />
+                                This Month: {formatBDT(summary.this_month_revenue)}
+                            </span>
+                        )}
                     </div>
-                    <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
                         <TrendingUp className="w-6 h-6" />
                     </div>
                 </div>

@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
 import {
-    BarChart3,
-    Calendar,
-    TrendingUp,
-    ShoppingCart,
-    BookOpen,
-    Filter,
-    DollarSign
+    Database,
+    CreditCard,
+    ArrowUpRight
 } from 'lucide-react';
 import {
     ResponsiveContainer,
@@ -21,7 +18,22 @@ import {
     CartesianGrid
 } from 'recharts';
 
+type AnalyticsSource = 'combined' | 'live' | 'legacy';
+
+const formatGatewayLabel = (method?: string | null): string => {
+    if (!method) return 'Free / None';
+    const map: Record<string, string> = {
+        nagorikpay: 'NagorikPay',
+        woo_bkash: 'bKash',
+        woo_nagad: 'Nagad',
+        woo_rocket: 'Rocket',
+        free: 'Free (৳0)',
+    };
+    return map[method.toLowerCase()] || method.replace(/^woo_/i, '').toUpperCase();
+};
+
 export const AdminAnalyticsPage: React.FC = () => {
+    const [source, setSource] = useState<AnalyticsSource>('combined');
     const [period, setPeriod] = useState('30days');
     const [fromDate, setFromDate] = useState('');
     const [toDate, setToDate] = useState('');
@@ -30,13 +42,14 @@ export const AdminAnalyticsPage: React.FC = () => {
 
     useEffect(() => {
         fetchAnalytics();
-    }, [period]);
+    }, [period, source]);
 
     const fetchAnalytics = async () => {
         setLoading(true);
         try {
             const params = new URLSearchParams();
             params.append('period', period);
+            params.append('source', source);
             if (period === 'custom') {
                 if (fromDate) params.append('from_date', fromDate);
                 if (toDate) params.append('to_date', toDate);
@@ -60,20 +73,71 @@ export const AdminAnalyticsPage: React.FC = () => {
         return <div className="p-12 text-center text-slate-400">Generating analytics report...</div>;
     }
 
-    const { summary, daily_trends, monthly_trends, course_sales, date_range } = data;
+    const {
+        summary,
+        daily_trends,
+        trend_granularity,
+        monthly_trends,
+        course_sales,
+        legacy_product_sales,
+        legacy_payment_methods,
+        date_range,
+    } = data;
+
+    const hasLegacyData = Number(summary?.legacy_total_orders || 0) > 0;
 
     return (
         <div className="space-y-8 max-w-7xl pb-16">
-            {/* Header & Date Range Picker */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-slate-200 pb-6">
-                <div>
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">Income & Revenue Analytics</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                        Date Range: {date_range.start} to {date_range.end} (Timezone: Asia/Dhaka)
-                    </p>
+            {/* Header & Source / Date Range Picker */}
+            <div className="flex flex-col gap-5 border-b border-slate-200 pb-6">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <h2 className="text-2xl font-black text-slate-900 tracking-tight">Income &amp; Revenue Analytics</h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Date Range: {date_range.start} to {date_range.end} (Timezone: Asia/Dhaka)
+                        </p>
+                    </div>
+
+                    {/* Data Source Switcher */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center p-1 bg-slate-100 rounded-2xl border border-slate-200/80">
+                            {[
+                                { label: 'All Combined', value: 'combined' as AnalyticsSource },
+                                { label: 'Live Site (nexcourses.com)', value: 'live' as AnalyticsSource },
+                                { label: 'Old Site (beta.novonex.tech)', value: 'legacy' as AnalyticsSource },
+                            ].map((opt) => (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                        setSource(opt.value);
+                                        if (opt.value === 'legacy' && period !== 'all_time' && period !== 'custom') {
+                                            setPeriod('all_time');
+                                        }
+                                    }}
+                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                        source === opt.value
+                                            ? 'bg-slate-900 text-white shadow-xs'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <Link
+                            to="/admin/orders?tab=legacy"
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-colors"
+                        >
+                            <Database className="w-3.5 h-3.5" />
+                            <span>WooCommerce Orders</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                        </Link>
+                    </div>
                 </div>
 
-                {/* Filter Options */}
+                {/* Period Filter Options */}
                 <div className="flex flex-wrap items-center gap-2">
                     {[
                         { label: 'Today', value: 'today' },
@@ -82,12 +146,13 @@ export const AdminAnalyticsPage: React.FC = () => {
                         { label: '30 Days', value: '30days' },
                         { label: 'This Month', value: 'this_month' },
                         { label: 'Last Month', value: 'last_month' },
+                        { label: 'All Time', value: 'all_time' },
                         { label: 'Custom Range', value: 'custom' },
                     ].map((p) => (
                         <button
                             key={p.value}
                             onClick={() => setPeriod(p.value)}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${period === p.value
+                            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${period === p.value
                                 ? 'bg-sky-600 text-white shadow-xs'
                                 : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
                                 }`}
@@ -121,7 +186,7 @@ export const AdminAnalyticsPage: React.FC = () => {
                     </div>
                     <button
                         type="submit"
-                        className="px-4 py-1.5 bg-slate-900 text-white font-bold text-xs rounded-lg hover:bg-slate-800"
+                        className="px-4 py-1.5 bg-slate-900 text-white font-bold text-xs rounded-lg hover:bg-slate-800 cursor-pointer"
                     >
                         Apply Filter
                     </button>
@@ -134,16 +199,29 @@ export const AdminAnalyticsPage: React.FC = () => {
                     <span className="text-xs font-bold text-slate-400 block mb-1">Selected Period Revenue</span>
                     <div className="text-2xl font-black text-slate-900">{formatBDT(summary.period_revenue)}</div>
                     <span className="text-[11px] text-slate-500 mt-1 block">
-                        Paid Orders: {summary.period_paid_orders}
+                        Completed Orders: {Number(summary.period_paid_orders || 0).toLocaleString()}
                     </span>
                 </div>
 
                 <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-                    <span className="text-xs font-bold text-slate-400 block mb-1">Total Platform Revenue</span>
-                    <div className="text-2xl font-black text-sky-600">{formatBDT(summary.total_revenue)}</div>
-                    <span className="text-[11px] text-slate-500 mt-1 block">
-                        Total Paid Orders: {summary.total_paid_orders}
+                    <span className="text-xs font-bold text-slate-400 block mb-1">
+                        {source === 'combined'
+                            ? 'Grand Total Revenue (Live + Old)'
+                            : source === 'legacy'
+                                ? 'Old Site Total Revenue'
+                                : 'Live Site Total Revenue'}
                     </span>
+                    <div className="text-2xl font-black text-sky-600">{formatBDT(summary.total_revenue)}</div>
+                    {source === 'combined' && hasLegacyData ? (
+                        <div className="text-[11px] text-slate-500 mt-1 space-y-0.5">
+                            <div>Live: <strong className="text-slate-700">{formatBDT(summary.live_revenue || 0)}</strong> ({summary.live_paid_orders || 0})</div>
+                            <div>Old Site: <strong className="text-indigo-700">{formatBDT(summary.legacy_revenue || 0)}</strong> ({summary.legacy_paid_nonzero_orders || 0} paid / {summary.legacy_paid_orders || 0} total)</div>
+                        </div>
+                    ) : (
+                        <span className="text-[11px] text-slate-500 mt-1 block">
+                            Total Completed Orders: {Number(summary.total_paid_orders || 0).toLocaleString()}
+                        </span>
+                    )}
                 </div>
 
                 <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
@@ -155,7 +233,7 @@ export const AdminAnalyticsPage: React.FC = () => {
                 </div>
 
                 <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-                    <span className="text-xs font-bold text-slate-400 block mb-1">Today's Revenue</span>
+                    <span className="text-xs font-bold text-slate-400 block mb-1">Today&apos;s Revenue</span>
                     <div className="text-2xl font-black text-slate-900">{formatBDT(summary.today_revenue)}</div>
                     <span className="text-[11px] text-slate-500 mt-1 block">
                         Yesterday: {formatBDT(summary.yesterday_revenue)}
@@ -165,9 +243,16 @@ export const AdminAnalyticsPage: React.FC = () => {
 
             {/* Charts Row */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* Daily Revenue Trend */}
-                <div className="lg:col-span-8 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                    <h3 className="text-base font-bold text-slate-900">Daily Revenue Trend</h3>
+                {/* Period Trend */}
+                <div className="lg:col-span-7 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-base font-bold text-slate-900">
+                            {trend_granularity === 'monthly' ? 'Period Revenue Trend (Monthly)' : 'Daily Revenue Trend'}
+                        </h3>
+                        <span className="text-[11px] text-slate-400 font-semibold capitalize">
+                            {source === 'combined' ? 'Live + Old Site' : source === 'legacy' ? 'Old Site Only' : 'Live Site Only'}
+                        </span>
+                    </div>
                     <div className="h-72 w-full pt-2">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={daily_trends} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -188,8 +273,10 @@ export const AdminAnalyticsPage: React.FC = () => {
                 </div>
 
                 {/* Monthly Trend */}
-                <div className="lg:col-span-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                    <h3 className="text-base font-bold text-slate-900">Monthly Revenue (Last 6 Months)</h3>
+                <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <h3 className="text-base font-bold text-slate-900">
+                        Monthly Revenue Breakdown
+                    </h3>
                     <div className="h-72 w-full pt-2">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={monthly_trends} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -204,44 +291,113 @@ export const AdminAnalyticsPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* Course Sales Breakdown Table */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h3 className="text-base font-bold text-slate-900">Course Sales Breakdown</h3>
-                    <span className="text-xs text-slate-400">Aggregated from real order records</span>
-                </div>
+            {/* Live Course Sales Breakdown Table */}
+            {source !== 'legacy' && (
+                <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <h3 className="text-base font-bold text-slate-900">Live Course Sales Breakdown (nexcourses.com)</h3>
+                        <span className="text-xs text-slate-400">Aggregated from live order records</span>
+                    </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider">
-                            <tr>
-                                <th className="py-3 px-4 rounded-l-lg">Course Title</th>
-                                <th className="py-3 px-4">Regular Price</th>
-                                <th className="py-3 px-4">Units Sold</th>
-                                <th className="py-3 px-4">Gross Sales</th>
-                                <th className="py-3 px-4 rounded-r-lg">Net Revenue</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                            {course_sales && course_sales.length > 0 ? (
-                                course_sales.map((cs: any) => (
-                                    <tr key={cs.id} className="hover:bg-slate-50/60">
-                                        <td className="py-3.5 px-4 font-bold text-slate-900">{cs.title}</td>
-                                        <td className="py-3.5 px-4">{formatBDT(cs.price)}</td>
-                                        <td className="py-3.5 px-4 font-bold">{cs.units_sold} Units</td>
-                                        <td className="py-3.5 px-4">{formatBDT(cs.gross_sales)}</td>
-                                        <td className="py-3.5 px-4 font-bold text-sky-600">{formatBDT(cs.net_revenue)}</td>
-                                    </tr>
-                                ))
-                            ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider">
                                 <tr>
-                                    <td colSpan={5} className="py-6 text-center text-slate-400">No sales data found.</td>
+                                    <th className="py-3 px-4 rounded-l-lg">Course Title</th>
+                                    <th className="py-3 px-4">Regular Price</th>
+                                    <th className="py-3 px-4">Units Sold</th>
+                                    <th className="py-3 px-4">Gross Sales</th>
+                                    <th className="py-3 px-4 rounded-r-lg">Net Revenue</th>
                                 </tr>
-                            )}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                                {course_sales && course_sales.length > 0 ? (
+                                    course_sales.map((cs: any) => (
+                                        <tr key={cs.id} className="hover:bg-slate-50/60">
+                                            <td className="py-3.5 px-4 font-bold text-slate-900">{cs.title}</td>
+                                            <td className="py-3.5 px-4">{formatBDT(cs.price)}</td>
+                                            <td className="py-3.5 px-4 font-bold">{cs.units_sold} Units</td>
+                                            <td className="py-3.5 px-4">{formatBDT(cs.gross_sales)}</td>
+                                            <td className="py-3.5 px-4 font-bold text-sky-600">{formatBDT(cs.net_revenue)}</td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan={5} className="py-6 text-center text-slate-400">No sales data found.</td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
+            )}
+
+            {/* Legacy WooCommerce Payment Gateway & Product Breakdown */}
+            {source !== 'live' && hasLegacyData && (
+                <div className="space-y-6">
+                    {legacy_payment_methods && legacy_payment_methods.length > 0 && (
+                        <div className="bg-white p-6 rounded-3xl border border-indigo-200/70 shadow-xs space-y-4">
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                    <CreditCard className="w-4 h-4 text-indigo-600" />
+                                    <span>Old Site Revenue by Payment Gateway (beta.novonex.tech)</span>
+                                </h3>
+                                <span className="text-xs font-bold text-indigo-600">
+                                    Completed Total: {formatBDT(summary.legacy_revenue || 0)}
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                                {legacy_payment_methods.map((pm: any) => (
+                                    <div key={pm.method} className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                                        <div className="text-[11px] font-bold text-slate-500 uppercase">{formatGatewayLabel(pm.method)}</div>
+                                        <div className="text-lg font-black text-slate-900 mt-1">{formatBDT(pm.revenue)}</div>
+                                        <div className="text-[11px] text-slate-500">{Number(pm.orders_count || 0).toLocaleString()} completed orders</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {legacy_product_sales && legacy_product_sales.length > 0 && (
+                        <div className="bg-white p-6 rounded-3xl border border-indigo-200/70 shadow-xs space-y-4">
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 className="text-base font-bold text-slate-900">
+                                    Old Site WooCommerce Product Sales Breakdown (beta.novonex.tech)
+                                </h3>
+                                <span className="text-xs text-slate-400">
+                                    {legacy_product_sales.length} products from completed orders
+                                </span>
+                            </div>
+
+                            <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+                                <table className="w-full text-left text-xs">
+                                    <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider sticky top-0">
+                                        <tr>
+                                            <th className="py-3 px-4 rounded-l-lg">WooCommerce Product</th>
+                                            <th className="py-3 px-4">Total Units</th>
+                                            <th className="py-3 px-4">Paid Units</th>
+                                            <th className="py-3 px-4">Gross Subtotal</th>
+                                            <th className="py-3 px-4 rounded-r-lg">Net Revenue</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                                        {legacy_product_sales.map((ps: any) => (
+                                            <tr key={ps.title} className="hover:bg-slate-50/60">
+                                                <td className="py-3 px-4 font-bold text-slate-900">{ps.title}</td>
+                                                <td className="py-3 px-4 font-bold">{ps.units_sold}</td>
+                                                <td className="py-3 px-4 text-slate-600">{ps.paid_units}</td>
+                                                <td className="py-3 px-4">{formatBDT(ps.gross_sales)}</td>
+                                                <td className="py-3 px-4 font-bold text-indigo-600">{formatBDT(ps.net_revenue)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 };

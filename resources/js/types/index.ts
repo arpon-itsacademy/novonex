@@ -216,6 +216,66 @@ export interface Payment {
     notes?: string | null;
 }
 
+export interface LegacyWooOrderItem {
+    product_id?: number | null;
+    name: string;
+    quantity: number;
+    subtotal: number;
+    total: number;
+}
+
+export interface LegacyWooOrder {
+    id: number;
+    source_site: string;
+    wc_order_id: number;
+    order_number: string;
+    status: string;
+    payment_status: 'paid' | 'pending' | 'cancelled' | 'refunded' | 'failed' | string;
+    customer_id?: number | null;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    customer_phone?: string | null;
+    sender_phone?: string | null;
+    currency: string;
+    subtotal: number;
+    discount_total: number;
+    total: number;
+    payment_method?: string | null;
+    payment_method_title?: string | null;
+    transaction_id?: string | null;
+    coupon_codes?: string | null;
+    items_count: number;
+    items_summary?: string | null;
+    items?: LegacyWooOrderItem[] | null;
+    customer_note?: string | null;
+    ordered_at?: string | null;
+    paid_at?: string | null;
+    completed_at?: string | null;
+    created_at?: string;
+}
+
+export interface LegacyWooOrderSummary {
+    total_orders: number;
+    completed_orders: number;
+    paid_completed_orders: number;
+    free_completed_orders: number;
+    completed_revenue: number;
+    on_hold_orders: number;
+    on_hold_total: number;
+    processing_orders: number;
+    cancelled_orders: number;
+    cancelled_total: number;
+    filtered_count?: number;
+    filtered_completed_revenue?: number;
+    earliest_order_at?: string | null;
+    latest_order_at?: string | null;
+    payment_methods?: Array<{
+        method: string;
+        orders_count: number;
+        revenue: number;
+    }>;
+}
+
 export interface HeaderSubMenuItem {
     id: string;
     label: string;

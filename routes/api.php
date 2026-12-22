@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\LessonAttachmentController;
 use App\Http\Controllers\Api\LessonCommentController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\AdminLegacyOrderController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\AdminPageController;
 use App\Http\Controllers\Api\PublicPageController;
@@ -477,6 +478,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('orders/{order}/confirm-payment', [OrderController::class, 'confirmPayment']);
         Route::post('orders/{order}/reject-payment', [OrderController::class, 'rejectPayment']);
         Route::match(['put', 'post'], 'orders/{order}/status', [OrderController::class, 'updateStatus']);
+
+        // Legacy WooCommerce Orders (beta.novonex.tech accounting archive)
+        Route::prefix('legacy-orders')->group(function () {
+            Route::get('/', [AdminLegacyOrderController::class, 'index']);
+            Route::get('summary', [AdminLegacyOrderController::class, 'summary']);
+            Route::post('import', [AdminLegacyOrderController::class, 'import']);
+            Route::get('export-csv', [AdminLegacyOrderController::class, 'exportCsv']);
+        });
 
         // Analytics
         Route::get('analytics', [AnalyticsController::class, 'getStats']);

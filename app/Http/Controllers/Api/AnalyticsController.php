@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use App\Models\LegacyWooOrder;
 use App\Models\Order;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AnalyticsController extends Controller
 {
@@ -18,6 +19,35 @@ class AnalyticsController extends Controller
         try {
             $tz = 'Asia/Dhaka';
             $now = Carbon::now($tz);
+
+            $source = strtolower(trim((string) $request->input('source', 'combined')));
+            if (! in_array($source, ['combined', 'live', 'legacy'], true)) {
+                $source = 'combined';
+            }
+
+            $includeLive = $source === 'combined' || $source === 'live';
+            $includeLegacy = $source === 'combined' || $source === 'legacy';
+
+            $hasLegacyTable = false;
+            try {
+                LegacyWooOrder::ensureTableExists();
+                $hasLegacyTable = Schema::hasTable('legacy_woo_orders');
+            } catch (\Throwable $e) {
+                $hasLegacyTable = false;
+            }
+
+            // 1. Core Summary Metrics (separate + active source)
+            $liveTotalRevenue = (float) Order::paid()->sum('final_amount');
+            $livePaidOrders = Order::paid()->count();
+            $totalPendingOrders = Order::pending()->count();
+
+            $legacyTotalRevenue = $hasLegacyTable ? (float) LegacyWooOrder::paid()->sum('total') : 0.0;
+            $legacyPaidOrders = $hasLegacyTable ? LegacyWooOrder::paid()->count() : 0;
+            $legacyPaidNonZeroOrders = $hasLegacyTable ? LegacyWooOrder::paid()->where('total', '>', 0)->count() : 0;
+            $legacyTotalOrders = $hasLegacyTable ? LegacyWooOrder::count() : 0;
+
+            $totalRevenue = ($includeLive ? $liveTotalRevenue : 0.0) + ($includeLegacy ? $legacyTotalRevenue : 0.0);
+            $totalPaidOrders = ($includeLive ? $livePaidOrders : 0) + ($includeLegacy ? $legacyPaidOrders : 0);
 
             // Date Range handling
             $filter = $request->input('period', '30days');
@@ -45,6 +75,24 @@ class AnalyticsController extends Controller
                     $startDate = $now->copy()->subMonth()->startOfMonth();
                     $endDate = $now->copy()->subMonth()->endOfMonth();
                     break;
+                case 'all_time':
+                    $earliestCandidates = [];
+                    if ($includeLive) {
+                        $minLive = Order::paid()->min('created_at');
+                        if ($minLive) {
+                            $earliestCandidates[] = Carbon::parse($minLive, $tz);
+                        }
+                    }
+                    if ($includeLegacy && $hasLegacyTable) {
+                        $minLegacy = LegacyWooOrder::paid()->min('ordered_at');
+                        if ($minLegacy) {
+                            $earliestCandidates[] = Carbon::parse($minLegacy, $tz);
+                        }
+                    }
+                    $startDate = count($earliestCandidates) > 0
+                        ? collect($earliestCandidates)->sort()->first()->copy()->startOfDay()
+                        : $now->copy()->subDays(29)->startOfDay();
+                    break;
                 case 'custom':
                     if ($request->filled('from_date')) {
                         $startDate = Carbon::parse($request->from_date, $tz)->startOfDay();
@@ -59,35 +107,31 @@ class AnalyticsController extends Controller
                     $startDate = $now->copy()->subDays(29)->startOfDay();
             }
 
-            // 1. Core Summary Metrics
-            $totalRevenue = (float) Order::paid()->sum('final_amount');
-            $totalPaidOrders = Order::paid()->count();
-            $totalPendingOrders = Order::pending()->count();
+            // Helper closures for summing over a date range across selected source(s)
+            $sumRange = function (Carbon $from, Carbon $to) use ($includeLive, $includeLegacy, $hasLegacyTable): array {
+                $rev = 0.0;
+                $cnt = 0;
 
-            $todayRevenue = (float) Order::paid()
-                ->whereBetween('created_at', [$now->copy()->startOfDay(), $now->copy()->endOfDay()])
-                ->sum('final_amount');
+                if ($includeLive) {
+                    $liveQ = Order::paid()->whereBetween('created_at', [$from, $to]);
+                    $rev += (float) $liveQ->sum('final_amount');
+                    $cnt += (clone $liveQ)->count();
+                }
 
-            $yesterdayRevenue = (float) Order::paid()
-                ->whereBetween('created_at', [$now->copy()->subDay()->startOfDay(), $now->copy()->subDay()->endOfDay()])
-                ->sum('final_amount');
+                if ($includeLegacy && $hasLegacyTable) {
+                    $legQ = LegacyWooOrder::paid()->whereBetween('ordered_at', [$from, $to]);
+                    $rev += (float) $legQ->sum('total');
+                    $cnt += (clone $legQ)->count();
+                }
 
-            $thisMonthRevenue = (float) Order::paid()
-                ->whereBetween('created_at', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
-                ->sum('final_amount');
+                return [round($rev, 2), $cnt];
+            };
 
-            $lastMonthRevenue = (float) Order::paid()
-                ->whereBetween('created_at', [$now->copy()->subMonth()->startOfMonth(), $now->copy()->subMonth()->endOfMonth()])
-                ->sum('final_amount');
-
-            // Period-specific revenue & orders
-            $periodRevenue = (float) Order::paid()
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->sum('final_amount');
-
-            $periodPaidOrders = Order::paid()
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->count();
+            [$todayRevenue] = $sumRange($now->copy()->startOfDay(), $now->copy()->endOfDay());
+            [$yesterdayRevenue] = $sumRange($now->copy()->subDay()->startOfDay(), $now->copy()->subDay()->endOfDay());
+            [$thisMonthRevenue] = $sumRange($now->copy()->startOfMonth(), $now->copy()->endOfMonth());
+            [$lastMonthRevenue] = $sumRange($now->copy()->subMonth()->startOfMonth(), $now->copy()->subMonth()->endOfMonth());
+            [$periodRevenue, $periodPaidOrders] = $sumRange($startDate, $endDate);
 
             // 2. User & Course Metrics
             $totalStudents = User::where('role', User::ROLE_STUDENT)->count();
@@ -96,68 +140,214 @@ class AnalyticsController extends Controller
             $publishedCourses = Course::published()->count();
             $draftCourses = Course::where('status', Course::STATUS_DRAFT)->count();
 
-            // 3. Daily Revenue Trend for selected range
+            // 3. Revenue Trend for selected range (daily for <= 62 days, monthly for wider ranges like all_time)
+            $daySpan = max(1, (int) $startDate->diffInDays($endDate) + 1);
+            $groupByMonth = $daySpan > 62;
+
+            $periodRows = [];
+            if ($includeLive) {
+                $livePeriodOrders = Order::paid()
+                    ->whereBetween('created_at', [$startDate, $endDate])
+                    ->get(['created_at', 'final_amount']);
+                foreach ($livePeriodOrders as $o) {
+                    if ($o->created_at) {
+                        $periodRows[] = [
+                            'dt' => Carbon::parse($o->created_at, $tz),
+                            'amount' => (float) $o->final_amount,
+                        ];
+                    }
+                }
+            }
+            if ($includeLegacy && $hasLegacyTable) {
+                $legacyPeriodOrders = LegacyWooOrder::paid()
+                    ->whereBetween('ordered_at', [$startDate, $endDate])
+                    ->get(['ordered_at', 'total']);
+                foreach ($legacyPeriodOrders as $lo) {
+                    if ($lo->ordered_at) {
+                        $periodRows[] = [
+                            'dt' => Carbon::parse($lo->ordered_at, $tz),
+                            'amount' => (float) $lo->total,
+                        ];
+                    }
+                }
+            }
+
             $dailyTrends = [];
-            $currentCursor = $startDate->copy();
-            while ($currentCursor->lte($endDate)) {
-                $dayStart = $currentCursor->copy()->startOfDay();
-                $dayEnd = $currentCursor->copy()->endOfDay();
-                $dateKey = $currentCursor->format('Y-m-d');
-                $displayDate = $currentCursor->format('M d');
+            if ($groupByMonth) {
+                $buckets = [];
+                $cursor = $startDate->copy()->startOfMonth();
+                $endMonth = $endDate->copy()->startOfMonth();
+                while ($cursor->lte($endMonth)) {
+                    $key = $cursor->format('Y-m');
+                    $buckets[$key] = [
+                        'date' => $key,
+                        'label' => $cursor->format('M Y'),
+                        'revenue' => 0.0,
+                        'orders' => 0,
+                    ];
+                    $cursor->addMonth();
+                }
 
-                $daySum = (float) Order::paid()
-                    ->whereBetween('created_at', [$dayStart, $dayEnd])
-                    ->sum('final_amount');
+                foreach ($periodRows as $r) {
+                    $key = $r['dt']->format('Y-m');
+                    if (isset($buckets[$key])) {
+                        $buckets[$key]['revenue'] = round($buckets[$key]['revenue'] + $r['amount'], 2);
+                        $buckets[$key]['orders']++;
+                    }
+                }
+                $dailyTrends = array_values($buckets);
+            } else {
+                $buckets = [];
+                $cursor = $startDate->copy()->startOfDay();
+                $endDay = $endDate->copy()->startOfDay();
+                while ($cursor->lte($endDay)) {
+                    $key = $cursor->format('Y-m-d');
+                    $buckets[$key] = [
+                        'date' => $key,
+                        'label' => $cursor->format('M d'),
+                        'revenue' => 0.0,
+                        'orders' => 0,
+                    ];
+                    $cursor->addDay();
+                }
 
-                $dayOrdersCount = Order::paid()
-                    ->whereBetween('created_at', [$dayStart, $dayEnd])
-                    ->count();
-
-                $dailyTrends[] = [
-                    'date' => $dateKey,
-                    'label' => $displayDate,
-                    'revenue' => $daySum,
-                    'orders' => $dayOrdersCount,
-                ];
-
-                $currentCursor->addDay();
+                foreach ($periodRows as $r) {
+                    $key = $r['dt']->format('Y-m-d');
+                    if (isset($buckets[$key])) {
+                        $buckets[$key]['revenue'] = round($buckets[$key]['revenue'] + $r['amount'], 2);
+                        $buckets[$key]['orders']++;
+                    }
+                }
+                $dailyTrends = array_values($buckets);
             }
 
-            // 4. Monthly Revenue Trend (Last 6 months)
-            $monthlyTrends = [];
-            for ($i = 5; $i >= 0; $i--) {
-                $mStart = $now->copy()->subMonths($i)->startOfMonth();
-                $mEnd = $now->copy()->subMonths($i)->endOfMonth();
+            // 4. Monthly Revenue Trend (covers all months with revenue when legacy/all_time, or last 6 months minimum)
+            $monthlyBuckets = [];
+            if ($includeLegacy && $hasLegacyTable && $legacyTotalOrders > 0) {
+                $allMonthRows = [];
+                if ($includeLive) {
+                    foreach (Order::paid()->get(['created_at', 'final_amount']) as $o) {
+                        if ($o->created_at) {
+                            $k = Carbon::parse($o->created_at, $tz)->format('Y-m');
+                            $allMonthRows[$k] = round(($allMonthRows[$k] ?? 0.0) + (float) $o->final_amount, 2);
+                        }
+                    }
+                }
+                foreach (LegacyWooOrder::paid()->get(['ordered_at', 'total']) as $lo) {
+                    if ($lo->ordered_at) {
+                        $k = Carbon::parse($lo->ordered_at, $tz)->format('Y-m');
+                        $allMonthRows[$k] = round(($allMonthRows[$k] ?? 0.0) + (float) $lo->total, 2);
+                    }
+                }
 
-                $mSum = (float) Order::paid()
-                    ->whereBetween('created_at', [$mStart, $mEnd])
-                    ->sum('final_amount');
+                // Always include last 6 months in combined mode so recent live months appear even if 0
+                if ($includeLive) {
+                    for ($i = 5; $i >= 0; $i--) {
+                        $k = $now->copy()->subMonths($i)->format('Y-m');
+                        if (! array_key_exists($k, $allMonthRows)) {
+                            $allMonthRows[$k] = 0.0;
+                        }
+                    }
+                }
 
-                $monthlyTrends[] = [
-                    'month' => $mStart->format('M Y'),
-                    'revenue' => $mSum,
-                ];
+                ksort($allMonthRows);
+                foreach ($allMonthRows as $ym => $sum) {
+                    // Skip zero-revenue legacy-only gap months unless within last 6 months
+                    $monthCarbon = Carbon::createFromFormat('Y-m', $ym, $tz)->startOfMonth();
+                    $monthlyBuckets[] = [
+                        'month' => $monthCarbon->format('M Y'),
+                        'revenue' => round($sum, 2),
+                    ];
+                }
+            } else {
+                for ($i = 5; $i >= 0; $i--) {
+                    $mStart = $now->copy()->subMonths($i)->startOfMonth();
+                    $mEnd = $now->copy()->subMonths($i)->endOfMonth();
+                    [$mSum] = $sumRange($mStart, $mEnd);
+
+                    $monthlyBuckets[] = [
+                        'month' => $mStart->format('M Y'),
+                        'revenue' => $mSum,
+                    ];
+                }
             }
 
-            // 5. Course Sales Breakdown Table (Safely handled)
+            // 5. Live Course Sales Breakdown Table
             $coursesSales = [];
-            try {
-                $coursesSales = Course::select('courses.id', 'courses.title', 'courses.price')
-                    ->leftJoin('orders', function ($join) {
-                        $join->on('courses.id', '=', 'orders.course_id')
-                             ->where('orders.payment_status', '=', Order::PAYMENT_PAID);
-                    })
-                    ->selectRaw('COUNT(orders.id) as units_sold')
-                    ->selectRaw('COALESCE(SUM(orders.original_price), 0) as gross_sales')
-                    ->selectRaw('COALESCE(SUM(orders.final_amount), 0) as net_revenue')
-                    ->groupBy('courses.id', 'courses.title', 'courses.price')
-                    ->orderByDesc('net_revenue')
-                    ->get();
-            } catch (\Throwable $ce) {
-                \Log::warning('Analytics course sales query notice: ' . $ce->getMessage());
+            if ($includeLive) {
+                try {
+                    $coursesSales = Course::select('courses.id', 'courses.title', 'courses.price')
+                        ->leftJoin('orders', function ($join) {
+                            $join->on('courses.id', '=', 'orders.course_id')
+                                ->where('orders.payment_status', '=', Order::PAYMENT_PAID);
+                        })
+                        ->selectRaw('COUNT(orders.id) as units_sold')
+                        ->selectRaw('COALESCE(SUM(orders.original_price), 0) as gross_sales')
+                        ->selectRaw('COALESCE(SUM(orders.final_amount), 0) as net_revenue')
+                        ->groupBy('courses.id', 'courses.title', 'courses.price')
+                        ->orderByDesc('net_revenue')
+                        ->get();
+                } catch (\Throwable $ce) {
+                    \Log::warning('Analytics course sales query notice: ' . $ce->getMessage());
+                }
             }
 
-            // 6. Recent Paid Orders
+            // 5b. Legacy WooCommerce Product Sales Breakdown & Payment Methods
+            $legacyProductSales = [];
+            $legacyPaymentMethods = [];
+            if ($includeLegacy && $hasLegacyTable && $legacyPaidOrders > 0) {
+                try {
+                    $productAgg = [];
+                    $paidLegacyRows = LegacyWooOrder::paid()->get(['items', 'subtotal', 'total', 'payment_method']);
+
+                    $methodAgg = [];
+                    foreach ($paidLegacyRows as $row) {
+                        $pm = $row->payment_method ?: 'free';
+                        if (! isset($methodAgg[$pm])) {
+                            $methodAgg[$pm] = ['method' => $pm, 'orders_count' => 0, 'revenue' => 0.0];
+                        }
+                        $methodAgg[$pm]['orders_count']++;
+                        $methodAgg[$pm]['revenue'] = round($methodAgg[$pm]['revenue'] + (float) $row->total, 2);
+
+                        $items = is_array($row->items) ? $row->items : [];
+                        foreach ($items as $it) {
+                            $pName = trim((string) ($it['name'] ?? 'Unknown Product'));
+                            if ($pName === '') {
+                                $pName = 'Unknown Product';
+                            }
+                            $qty = max(1, (int) ($it['quantity'] ?? 1));
+                            $sub = (float) ($it['subtotal'] ?? 0);
+                            $tot = (float) ($it['total'] ?? 0);
+
+                            if (! isset($productAgg[$pName])) {
+                                $productAgg[$pName] = [
+                                    'title' => $pName,
+                                    'units_sold' => 0,
+                                    'paid_units' => 0,
+                                    'gross_sales' => 0.0,
+                                    'net_revenue' => 0.0,
+                                ];
+                            }
+                            $productAgg[$pName]['units_sold'] += $qty;
+                            if ($tot > 0) {
+                                $productAgg[$pName]['paid_units'] += $qty;
+                            }
+                            $productAgg[$pName]['gross_sales'] = round($productAgg[$pName]['gross_sales'] + $sub, 2);
+                            $productAgg[$pName]['net_revenue'] = round($productAgg[$pName]['net_revenue'] + $tot, 2);
+                        }
+                    }
+
+                    usort($productAgg, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: $b['units_sold'] <=> $a['units_sold']);
+                    $legacyProductSales = array_values($productAgg);
+
+                    usort($methodAgg, fn ($a, $b) => $b['revenue'] <=> $a['revenue']);
+                    $legacyPaymentMethods = array_values($methodAgg);
+                } catch (\Throwable $le) {
+                    \Log::warning('Analytics legacy product sales notice: ' . $le->getMessage());
+                }
+            }
+
+            // 6. Recent Paid Orders (Live)
             $recentOrders = [];
             try {
                 $recentOrders = Order::paid()
@@ -181,8 +371,11 @@ class AnalyticsController extends Controller
             }
 
             return response()->json([
+                'source' => $source,
                 'summary' => [
-                    'total_revenue' => $totalRevenue,
+                    'total_revenue' => round($totalRevenue, 2),
+                    'live_revenue' => round($liveTotalRevenue, 2),
+                    'legacy_revenue' => round($legacyTotalRevenue, 2),
                     'today_revenue' => $todayRevenue,
                     'yesterday_revenue' => $yesterdayRevenue,
                     'this_month_revenue' => $thisMonthRevenue,
@@ -190,6 +383,10 @@ class AnalyticsController extends Controller
                     'period_revenue' => $periodRevenue,
                     'period_paid_orders' => $periodPaidOrders,
                     'total_paid_orders' => $totalPaidOrders,
+                    'live_paid_orders' => $livePaidOrders,
+                    'legacy_paid_orders' => $legacyPaidOrders,
+                    'legacy_paid_nonzero_orders' => $legacyPaidNonZeroOrders,
+                    'legacy_total_orders' => $legacyTotalOrders,
                     'total_pending_orders' => $totalPendingOrders,
                     'total_students' => $totalStudents,
                     'total_teachers' => $totalTeachers,
@@ -198,8 +395,11 @@ class AnalyticsController extends Controller
                     'draft_courses' => $draftCourses,
                 ],
                 'daily_trends' => $dailyTrends,
-                'monthly_trends' => $monthlyTrends,
+                'trend_granularity' => $groupByMonth ? 'monthly' : 'daily',
+                'monthly_trends' => $monthlyBuckets,
                 'course_sales' => $coursesSales,
+                'legacy_product_sales' => $legacyProductSales,
+                'legacy_payment_methods' => $legacyPaymentMethods,
                 'recent_orders' => $recentOrders,
                 'recent_students' => $recentStudents,
                 'date_range' => [
@@ -209,9 +409,13 @@ class AnalyticsController extends Controller
             ]);
         } catch (\Throwable $e) {
             \Log::error('AnalyticsController Error: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+
             return response()->json([
+                'source' => 'combined',
                 'summary' => [
                     'total_revenue' => 0,
+                    'live_revenue' => 0,
+                    'legacy_revenue' => 0,
                     'today_revenue' => 0,
                     'yesterday_revenue' => 0,
                     'this_month_revenue' => 0,
@@ -219,6 +423,10 @@ class AnalyticsController extends Controller
                     'period_revenue' => 0,
                     'period_paid_orders' => 0,
                     'total_paid_orders' => 0,
+                    'live_paid_orders' => 0,
+                    'legacy_paid_orders' => 0,
+                    'legacy_paid_nonzero_orders' => 0,
+                    'legacy_total_orders' => 0,
                     'total_pending_orders' => 0,
                     'total_students' => 0,
                     'total_teachers' => 0,
@@ -227,8 +435,11 @@ class AnalyticsController extends Controller
                     'draft_courses' => 0,
                 ],
                 'daily_trends' => [],
+                'trend_granularity' => 'daily',
                 'monthly_trends' => [],
                 'course_sales' => [],
+                'legacy_product_sales' => [],
+                'legacy_payment_methods' => [],
                 'recent_orders' => [],
                 'recent_students' => [],
                 'date_range' => [

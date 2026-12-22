@@ -24,9 +24,12 @@ import {
     Tag,
     Gem,
     Sparkles,
-    Users
+    Users,
+    Database,
+    ShoppingCart
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
+import { LegacyWooOrdersTab } from '../../components/admin/LegacyWooOrdersTab';
 
 type OrderPaymentStatus = 'paid' | 'pending' | 'failed' | 'cancelled' | 'refunded';
 
@@ -41,6 +44,10 @@ interface PaginationMeta {
 
 export const AdminOrdersPage: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
+    const [activeTab, setActiveTab] = useState<'live' | 'legacy'>(
+        searchParams.get('tab') === 'legacy' ? 'legacy' : 'live'
+    );
+    const [legacyOrderCount, setLegacyOrderCount] = useState<number | null>(null);
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -87,9 +94,31 @@ export const AdminOrdersPage: React.FC = () => {
     }, [search]);
 
     useEffect(() => {
+        apiClient.get('/admin/legacy-orders/summary')
+            .then(({ data }) => {
+                if (typeof data?.total_orders === 'number') {
+                    setLegacyOrderCount(data.total_orders);
+                }
+            })
+            .catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        if (activeTab !== 'live') return;
         setSelectedIds([]);
         fetchOrders();
-    }, [debouncedSearch, statusFilter, sort, perPage, page]);
+    }, [activeTab, debouncedSearch, statusFilter, sort, perPage, page]);
+
+    const switchTab = (tab: 'live' | 'legacy') => {
+        setActiveTab(tab);
+        const nextParams = new URLSearchParams(searchParams);
+        if (tab === 'legacy') {
+            nextParams.set('tab', 'legacy');
+        } else {
+            nextParams.delete('tab');
+        }
+        setSearchParams(nextParams, { replace: true });
+    };
 
     const visibleIds = orders.map((o) => o.id);
     const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
@@ -352,10 +381,58 @@ export const AdminOrdersPage: React.FC = () => {
 
     return (
         <div className="space-y-6 max-w-7xl">
-            <div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight">Orders & Payments Management</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Manage manual payments, browse all orders with pagination, and update order statuses</p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">Orders &amp; Payments Management</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                        Manage live site payments and review archived WooCommerce orders from beta.novonex.tech
+                    </p>
+                </div>
+
+                {/* Source Tabs */}
+                <div className="inline-flex items-center p-1 bg-slate-100 rounded-2xl border border-slate-200/80 self-start">
+                    <button
+                        type="button"
+                        onClick={() => switchTab('live')}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            activeTab === 'live'
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        <ShoppingCart className="w-3.5 h-3.5 text-sky-600" />
+                        <span>Live Orders</span>
+                        <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-black">
+                            {pagination.total}
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => switchTab('legacy')}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            activeTab === 'legacy'
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        <Database className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Old Site (WooCommerce)</span>
+                        {legacyOrderCount !== null && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black">
+                                {legacyOrderCount.toLocaleString()}
+                            </span>
+                        )}
+                    </button>
+                </div>
             </div>
+
+            {activeTab === 'legacy' ? (
+                <LegacyWooOrdersTab
+                    onSummaryLoaded={(s) => setLegacyOrderCount(s.total_orders)}
+                />
+            ) : (
+                <>
 
             {/* Filter & Controls Bar */}
             <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col lg:flex-row items-center justify-between gap-4">
@@ -1324,6 +1401,8 @@ export const AdminOrdersPage: React.FC = () => {
                     </form>
                 )}
             </Modal>
+                </>
+            )}
         </div>
     );
 };
