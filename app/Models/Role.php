@@ -150,6 +150,7 @@ class Role extends Model
                     ['key' => 'users.view', 'label' => 'View Users'],
                     ['key' => 'users.create', 'label' => 'Create New User'],
                     ['key' => 'users.edit', 'label' => 'Edit User & Status'],
+                    ['key' => 'users.delete', 'label' => 'Delete Users'],
                     ['key' => 'roles.manage', 'label' => 'Manage Custom Roles'],
                 ],
             ],

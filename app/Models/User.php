@@ -179,9 +179,38 @@ class User extends Authenticatable
             return true;
         }
 
-        if ($this->custom_role_id && $this->relationLoaded('customRole') ? $this->customRole : $this->customRole()->first()) {
-            $role = $this->relationLoaded('customRole') ? $this->customRole : $this->customRole()->first();
-            return $role ? $role->hasPermission($permission) : false;
+        if ($this->status !== self::STATUS_ACTIVE || ! $this->custom_role_id) {
+            return false;
+        }
+
+        // Admin-only sensitive permissions can never be granted to custom roles
+        if ($permission === 'orders.manage' || str_starts_with($permission, 'analytics.')) {
+            return false;
+        }
+
+        $role = $this->relationLoaded('customRole') ? $this->customRole : $this->customRole()->first();
+        if (! $role) {
+            return false;
+        }
+
+        return $role->hasPermission($permission);
+    }
+
+    /**
+     * Check whether the user holds at least one of the given permissions.
+     *
+     * @param  array<int, string>  $permissions
+     */
+    public function hasAnyPermission(array $permissions): bool
+    {
+        if ($this->role === self::ROLE_ADMIN) {
+            return true;
+        }
+
+        foreach ($permissions as $permission) {
+            if ($this->hasPermission($permission)) {
+                return true;
+            }
         }
 
         return false;

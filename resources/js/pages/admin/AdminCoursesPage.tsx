@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { Course } from '../../types';
 import {
     Plus,
@@ -34,6 +35,11 @@ interface PaginationMeta {
 }
 
 export const AdminCoursesPage: React.FC = () => {
+    const { hasPermission } = useAuth();
+    const canCreateCourse = hasPermission('courses.create');
+    const canEditCourse = hasPermission('courses.edit');
+    const canDeleteCourse = hasPermission('courses.delete');
+
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -164,13 +170,15 @@ export const AdminCoursesPage: React.FC = () => {
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Link
-                        to="/admin/courses/create"
-                        className="px-5 py-3 bg-[#25a2ee] hover:bg-[#1f8ed1] text-white font-bold text-sm rounded-xl shadow-md shadow-[#25a2ee]/25 flex items-center gap-2 transition-all cursor-pointer"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Create New Course</span>
-                    </Link>
+                    {canCreateCourse && (
+                        <Link
+                            to="/admin/courses/create"
+                            className="px-5 py-3 bg-[#25a2ee] hover:bg-[#1f8ed1] text-white font-bold text-sm rounded-xl shadow-md shadow-[#25a2ee]/25 flex items-center gap-2 transition-all cursor-pointer"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>Create New Course</span>
+                        </Link>
+                    )}
                 </div>
             </div>
 
@@ -249,21 +257,23 @@ export const AdminCoursesPage: React.FC = () => {
                         <option value="published">Published</option>
                         <option value="draft">Draft</option>
                         <option value="archived">Archived</option>
-                        <option value="trashed">Trash Bin</option>
+                        {canDeleteCourse && <option value="trashed">Trash Bin</option>}
                     </select>
 
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter(prev => prev === 'trashed' ? '' : 'trashed')}
-                        className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${statusFilter === 'trashed'
-                            ? 'bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
-                            }`}
-                        title="Trash / Recycle Bin"
-                    >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                        <span>{statusFilter === 'trashed' ? 'All Courses' : 'Trash'}</span>
-                    </button>
+                    {canDeleteCourse && (
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter(prev => prev === 'trashed' ? '' : 'trashed')}
+                            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${statusFilter === 'trashed'
+                                ? 'bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+                                }`}
+                            title="Trash / Recycle Bin"
+                        >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            <span>{statusFilter === 'trashed' ? 'All Courses' : 'Trash'}</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -422,34 +432,38 @@ export const AdminCoursesPage: React.FC = () => {
                                         <td className="py-4 px-6 text-right">
                                             <div className="inline-flex items-center gap-1.5">
                                                 {statusFilter === 'trashed' ? (
-                                                    <>
-                                                        <button
-                                                            onClick={() => handleRestoreCourse(course.id)}
-                                                            title="Restore"
-                                                            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-emerald-200"
-                                                        >
-                                                            <RotateCcw className="w-3.5 h-3.5" />
-                                                            <span>Restore</span>
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleForceDeleteCourse(course.id)}
-                                                            title="Permanent Delete"
-                                                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-rose-200"
-                                                        >
-                                                            <Trash2 className="w-3.5 h-3.5" />
-                                                            <span>Delete Forever</span>
-                                                        </button>
-                                                    </>
+                                                    canDeleteCourse && (
+                                                        <>
+                                                            <button
+                                                                onClick={() => handleRestoreCourse(course.id)}
+                                                                title="Restore"
+                                                                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-emerald-200"
+                                                            >
+                                                                <RotateCcw className="w-3.5 h-3.5" />
+                                                                <span>Restore</span>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleForceDeleteCourse(course.id)}
+                                                                title="Permanent Delete"
+                                                                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-rose-200"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                                <span>Delete Forever</span>
+                                                            </button>
+                                                        </>
+                                                    )
                                                 ) : (
                                                     <>
-                                                        <Link
-                                                            to={`/admin/courses/${course.id}/builder`}
-                                                            title="Open Course Builder"
-                                                            className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-[#25a2ee] font-bold rounded-lg flex items-center gap-1 text-xs transition-colors border border-sky-100"
-                                                        >
-                                                            <Layers className="w-3.5 h-3.5" />
-                                                            <span>Builder</span>
-                                                        </Link>
+                                                        {canEditCourse && (
+                                                            <Link
+                                                                to={`/admin/courses/${course.id}/builder`}
+                                                                title="Open Course Builder"
+                                                                className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-[#25a2ee] font-bold rounded-lg flex items-center gap-1 text-xs transition-colors border border-sky-100"
+                                                            >
+                                                                <Layers className="w-3.5 h-3.5" />
+                                                                <span>Builder</span>
+                                                            </Link>
+                                                        )}
                                                         <a
                                                             href={`/learning/${course.id}`}
                                                             target="_blank"
@@ -459,20 +473,24 @@ export const AdminCoursesPage: React.FC = () => {
                                                         >
                                                             <Eye className="w-4 h-4" />
                                                         </a>
-                                                        <Link
-                                                            to={`/admin/courses/${course.id}/edit`}
-                                                            title="Edit Course"
-                                                            className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors"
-                                                        >
-                                                            <Edit className="w-4 h-4" />
-                                                        </Link>
-                                                        <button
-                                                            onClick={() => handleDeleteCourse(course.id)}
-                                                            title="Delete Course"
-                                                            className="p-1.5 hover:bg-rose-50 text-rose-500 rounded-lg transition-colors cursor-pointer"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
+                                                        {canEditCourse && (
+                                                            <Link
+                                                                to={`/admin/courses/${course.id}/edit`}
+                                                                title="Edit Course"
+                                                                className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors"
+                                                            >
+                                                                <Edit className="w-4 h-4" />
+                                                            </Link>
+                                                        )}
+                                                        {canDeleteCourse && (
+                                                            <button
+                                                                onClick={() => handleDeleteCourse(course.id)}
+                                                                title="Delete Course"
+                                                                className="p-1.5 hover:bg-rose-50 text-rose-500 rounded-lg transition-colors cursor-pointer"
+                                                            >
+                                                                <Trash2 className="w-4 h-4" />
+                                                            </button>
+                                                        )}
                                                     </>
                                                 )}
                                             </div>

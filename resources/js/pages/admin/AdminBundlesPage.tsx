@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { CourseBundle } from '../../types';
 import {
     Boxes,
@@ -15,6 +16,9 @@ import {
 } from 'lucide-react';
 
 export const AdminBundlesPage: React.FC = () => {
+    const { hasPermission } = useAuth();
+    const canManageBundles = hasPermission('bundles.manage');
+
     const [bundles, setBundles] = useState<CourseBundle[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -99,13 +103,15 @@ export const AdminBundlesPage: React.FC = () => {
                         Manage all course bundles, promotional package pricing, and bundled courses
                     </p>
                 </div>
-                <Link
-                    to="/admin/bundles/create"
-                    className="px-5 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl shadow-md shadow-sky-600/30 flex items-center gap-2 transition-all cursor-pointer"
-                >
-                    <Plus className="w-4 h-4" />
-                    <span>Create New Bundle</span>
-                </Link>
+                {canManageBundles && (
+                    <Link
+                        to="/admin/bundles/create"
+                        className="px-5 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm rounded-xl shadow-md shadow-sky-600/30 flex items-center gap-2 transition-all cursor-pointer"
+                    >
+                        <Plus className="w-4 h-4" />
+                        <span>Create New Bundle</span>
+                    </Link>
+                )}
             </div>
 
             {/* Filter & Search Bar */}
@@ -131,21 +137,23 @@ export const AdminBundlesPage: React.FC = () => {
                         <option value="">All Statuses</option>
                         <option value="published">Published</option>
                         <option value="draft">Draft</option>
-                        <option value="trashed">🗑️ Trash</option>
+                        {canManageBundles && <option value="trashed">🗑️ Trash</option>}
                     </select>
 
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter(prev => prev === 'trashed' ? '' : 'trashed')}
-                        className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${statusFilter === 'trashed'
-                            ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
-                            }`}
-                        title="Trash / Recycle Bin"
-                    >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                        <span>{statusFilter === 'trashed' ? 'Back to All Bundles' : 'Trash'}</span>
-                    </button>
+                    {canManageBundles && (
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter(prev => prev === 'trashed' ? '' : 'trashed')}
+                            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${statusFilter === 'trashed'
+                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+                                }`}
+                            title="Trash / Recycle Bin"
+                        >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            <span>{statusFilter === 'trashed' ? 'Back to All Bundles' : 'Trash'}</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -287,54 +295,58 @@ export const AdminBundlesPage: React.FC = () => {
 
                                             {/* Action */}
                                             <td className="py-4 px-6 text-right whitespace-nowrap">
-                                                <div className="inline-flex items-center gap-1.5">
-                                                    {statusFilter === 'trashed' ? (
-                                                        <>
-                                                            <button
-                                                                onClick={() => handleRestore(bundle)}
-                                                                title="Restore"
-                                                                className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-emerald-200"
-                                                            >
-                                                                <RotateCcw className="w-3.5 h-3.5" />
-                                                                <span>Restore</span>
-                                                            </button>
-                                                            <button
-                                                                onClick={() => handleForceDelete(bundle)}
-                                                                title="Permanent Delete"
-                                                                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-rose-200"
-                                                            >
-                                                                <Trash2 className="w-3.5 h-3.5" />
-                                                                <span>Delete Forever</span>
-                                                            </button>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Link
-                                                                to={`/admin/bundles/${bundle.id}/builder`}
-                                                                title="Open Realtime Bundle Builder"
-                                                                className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer"
-                                                            >
-                                                                <Wrench className="w-3.5 h-3.5" />
-                                                                <span>Builder</span>
-                                                            </Link>
-                                                            <Link
-                                                                to={`/admin/bundles/${bundle.id}/edit`}
-                                                                title="Edit Bundle Details"
-                                                                className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors cursor-pointer"
-                                                            >
-                                                                <Edit className="w-4 h-4" />
-                                                            </Link>
-                                                            <button
-                                                                onClick={() => handleDelete(bundle)}
-                                                                disabled={deletingId === bundle.id}
-                                                                title="Delete Bundle"
-                                                                className="p-1.5 hover:bg-rose-50 text-rose-500 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                                                            >
-                                                                <Trash2 className="w-4 h-4" />
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </div>
+                                                {canManageBundles ? (
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        {statusFilter === 'trashed' ? (
+                                                            <>
+                                                                <button
+                                                                    onClick={() => handleRestore(bundle)}
+                                                                    title="Restore"
+                                                                    className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-emerald-200"
+                                                                >
+                                                                    <RotateCcw className="w-3.5 h-3.5" />
+                                                                    <span>Restore</span>
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handleForceDelete(bundle)}
+                                                                    title="Permanent Delete"
+                                                                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer border border-rose-200"
+                                                                >
+                                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                                    <span>Delete Forever</span>
+                                                                </button>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <Link
+                                                                    to={`/admin/bundles/${bundle.id}/builder`}
+                                                                    title="Open Realtime Bundle Builder"
+                                                                    className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-lg flex items-center gap-1 text-xs transition-colors cursor-pointer"
+                                                                >
+                                                                    <Wrench className="w-3.5 h-3.5" />
+                                                                    <span>Builder</span>
+                                                                </Link>
+                                                                <Link
+                                                                    to={`/admin/bundles/${bundle.id}/edit`}
+                                                                    title="Edit Bundle Details"
+                                                                    className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors cursor-pointer"
+                                                                >
+                                                                    <Edit className="w-4 h-4" />
+                                                                </Link>
+                                                                <button
+                                                                    onClick={() => handleDelete(bundle)}
+                                                                    disabled={deletingId === bundle.id}
+                                                                    title="Delete Bundle"
+                                                                    className="p-1.5 hover:bg-rose-50 text-rose-500 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                                                >
+                                                                    <Trash2 className="w-4 h-4" />
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-[11px] font-semibold text-slate-400">Read-Only</span>
+                                                )}
                                             </td>
                                         </tr>
                                     );

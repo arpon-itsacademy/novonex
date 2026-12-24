@@ -10,6 +10,8 @@ interface AuthContextType {
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
     updateUser: (user: User) => void;
+    hasPermission: (permission: string) => boolean;
+    hasAnyPermission: (permissions: string[]) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -73,8 +75,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    const hasPermission = (permission: string): boolean => {
+        if (!user) return false;
+        if (user.role === 'admin') return true;
+        if (permission === 'orders.manage' || permission.startsWith('analytics.')) {
+            return false;
+        }
+        const permissions: string[] = user.custom_role?.permissions || [];
+        if (permissions.includes('*')) return true;
+        if (permissions.includes(permission)) return true;
+        const prefix = permission.split('.')[0];
+        if (permissions.includes(`${prefix}.*`)) return true;
+        return false;
+    };
+
+    const hasAnyPermission = (permissions: string[]): boolean => {
+        return permissions.some((p) => hasPermission(p));
+    };
+
     return (
-        <AuthContext.Provider value={{ user, token, isLoading, login, logout, refreshUser, updateUser }}>
+        <AuthContext.Provider value={{ user, token, isLoading, login, logout, refreshUser, updateUser, hasPermission, hasAnyPermission }}>
             {children}
         </AuthContext.Provider>
     );

@@ -23,11 +23,15 @@ import {
 } from 'lucide-react';
 
 export const ExamListPage: React.FC = () => {
-    const { user } = useAuth();
+    const { user, hasPermission } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
 
-    const isTeacher = user?.role === 'teacher';
+    const isTeacher = user?.role === 'teacher' && !user?.custom_role;
+    const canCreateExam = isTeacher || hasPermission('exams.create');
+    const canEditExam = isTeacher || hasPermission('exams.edit');
+    const canDeleteExam = isTeacher || hasPermission('exams.delete');
+    const canGradeExam = isTeacher || hasPermission('exams.grade');
     const basePath = isTeacher ? '/teacher/exams' : '/admin/exams';
 
     const [exams, setExams] = useState<Exam[]>([]);
@@ -120,13 +124,15 @@ export const ExamListPage: React.FC = () => {
                         List of all exams, question authoring (Exam Builder), and submission evaluations.
                     </p>
                 </div>
-                <Link
-                    to={`${basePath}/create`}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-medium shadow-sm shadow-sky-600/20 transition-all text-sm shrink-0"
-                >
-                    <Plus className="w-4 h-4" />
-                    <span>Create New Exam</span>
-                </Link>
+                {canCreateExam && (
+                    <Link
+                        to={`${basePath}/create`}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-medium shadow-sm shadow-sky-600/20 transition-all text-sm shrink-0"
+                    >
+                        <Plus className="w-4 h-4" />
+                        <span>Create New Exam</span>
+                    </Link>
+                )}
             </div>
 
             {/* Quick Stats */}
@@ -196,21 +202,23 @@ export const ExamListPage: React.FC = () => {
                         <option value="published">Published</option>
                         <option value="draft">Draft</option>
                         <option value="archived">Archived</option>
-                        <option value="trashed">🗑️ Trash</option>
+                        {canDeleteExam && <option value="trashed">🗑️ Trash</option>}
                     </select>
 
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter(prev => prev === 'trashed' ? '' : 'trashed')}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${statusFilter === 'trashed'
-                            ? 'bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950 dark:text-rose-200'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 border border-slate-200 dark:border-slate-700'
-                            }`}
-                        title="Trash / Recycle Bin"
-                    >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                        <span>{statusFilter === 'trashed' ? 'Back to All Exams' : 'Trash'}</span>
-                    </button>
+                    {canDeleteExam && (
+                        <button
+                            type="button"
+                            onClick={() => setStatusFilter(prev => prev === 'trashed' ? '' : 'trashed')}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${statusFilter === 'trashed'
+                                ? 'bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950 dark:text-rose-200'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 border border-slate-200 dark:border-slate-700'
+                                }`}
+                            title="Trash / Recycle Bin"
+                        >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            <span>{statusFilter === 'trashed' ? 'Back to All Exams' : 'Trash'}</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -237,13 +245,15 @@ export const ExamListPage: React.FC = () => {
                     <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
                         Click "Create New Exam" button above to create a new exam.
                     </p>
-                    <Link
-                        to={`${basePath}/create`}
-                        className="inline-flex items-center gap-2 px-4 py-2 mt-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Create First Exam</span>
-                    </Link>
+                    {canCreateExam && (
+                        <Link
+                            to={`${basePath}/create`}
+                            className="inline-flex items-center gap-2 px-4 py-2 mt-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>Create First Exam</span>
+                        </Link>
+                    )}
                 </div>
             ) : (
                 <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
@@ -342,64 +352,74 @@ export const ExamListPage: React.FC = () => {
                                         <td className="px-6 py-4 text-right whitespace-nowrap">
                                             <div className="flex items-center justify-end gap-1.5">
                                                 {statusFilter === 'trashed' ? (
-                                                    <>
-                                                        <button
-                                                            onClick={() => handleRestore(exam.id)}
-                                                            title="Restore"
-                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition-colors border border-emerald-200 dark:border-emerald-800 cursor-pointer"
-                                                        >
-                                                            <RotateCcw className="w-3.5 h-3.5" />
-                                                            <span>Restore</span>
-                                                        </button>
-                                                        <button
-                                                            onClick={() => handleForceDelete(exam.id)}
-                                                            title="Permanent Delete"
-                                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 font-bold text-xs transition-colors border border-rose-200 dark:border-rose-800 cursor-pointer"
-                                                        >
-                                                            <Trash2 className="w-3.5 h-3.5" />
-                                                            <span>Delete Forever</span>
-                                                        </button>
-                                                    </>
+                                                    canDeleteExam && (
+                                                        <>
+                                                            <button
+                                                                onClick={() => handleRestore(exam.id)}
+                                                                title="Restore"
+                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-bold text-xs transition-colors border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+                                                            >
+                                                                <RotateCcw className="w-3.5 h-3.5" />
+                                                                <span>Restore</span>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleForceDelete(exam.id)}
+                                                                title="Permanent Delete"
+                                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 font-bold text-xs transition-colors border border-rose-200 dark:border-rose-800 cursor-pointer"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                                <span>Delete Forever</span>
+                                                            </button>
+                                                        </>
+                                                    )
                                                 ) : (
                                                     <>
                                                         {/* Exam Builder button */}
-                                                        <Link
-                                                            to={`${basePath}/${exam.id}/builder`}
-                                                            title="Exam Builder"
-                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900 text-sky-600 dark:text-sky-300 font-semibold text-xs transition-colors border border-sky-200 dark:border-sky-800/40"
-                                                        >
-                                                            <Wrench className="w-3.5 h-3.5" />
-                                                            <span>Exam Builder</span>
-                                                        </Link>
+                                                        {(canEditExam || canCreateExam) && (
+                                                            <Link
+                                                                to={`${basePath}/${exam.id}/builder`}
+                                                                title="Exam Builder"
+                                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900 text-sky-600 dark:text-sky-300 font-semibold text-xs transition-colors border border-sky-200 dark:border-sky-800/40"
+                                                            >
+                                                                <Wrench className="w-3.5 h-3.5" />
+                                                                <span>Exam Builder</span>
+                                                            </Link>
+                                                        )}
 
                                                         {/* Submissions & Evaluation button */}
-                                                        <Link
-                                                            to={`${basePath}/${exam.id}/submissions`}
-                                                            title="Submissions & Grading"
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors"
-                                                        >
-                                                            <FileText className="w-3.5 h-3.5" />
-                                                            <span>Submissions</span>
-                                                        </Link>
+                                                        {canGradeExam && (
+                                                            <Link
+                                                                to={`${basePath}/${exam.id}/submissions`}
+                                                                title="Submissions & Grading"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors"
+                                                            >
+                                                                <FileText className="w-3.5 h-3.5" />
+                                                                <span>Submissions</span>
+                                                            </Link>
+                                                        )}
 
                                                         {/* Edit exam settings */}
-                                                        <Link
-                                                            to={`${basePath}/${exam.id}/edit`}
-                                                            title="Edit Settings"
-                                                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                                                        >
-                                                            <Edit3 className="w-4 h-4" />
-                                                        </Link>
+                                                        {canEditExam && (
+                                                            <Link
+                                                                to={`${basePath}/${exam.id}/edit`}
+                                                                title="Edit Settings"
+                                                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                                            >
+                                                                <Edit3 className="w-4 h-4" />
+                                                            </Link>
+                                                        )}
 
                                                         {/* Delete exam */}
-                                                        <button
-                                                            onClick={() => handleDelete(exam.id)}
-                                                            disabled={deletingId === exam.id}
-                                                            title="Delete Exam"
-                                                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
+                                                        {canDeleteExam && (
+                                                            <button
+                                                                onClick={() => handleDelete(exam.id)}
+                                                                disabled={deletingId === exam.id}
+                                                                title="Delete Exam"
+                                                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                                                            >
+                                                                <Trash2 className="w-4 h-4" />
+                                                            </button>
+                                                        )}
                                                     </>
                                                 )}
                                             </div>

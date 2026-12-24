@@ -166,15 +166,18 @@ export const DashboardLayout: React.FC = () => {
         return <Navigate to="/student" replace />;
     }
 
-    const userHasPermission = (permissionKey?: string): boolean => {
+    const userHasPermission = (permissionKey?: string | string[]): boolean => {
         if (!permissionKey) return true;
         if (user.role === 'admin') return true;
+        const keys = Array.isArray(permissionKey) ? permissionKey : [permissionKey];
         const permissions: string[] = user.custom_role?.permissions || [];
-        if (permissions.includes('*')) return true;
-        if (permissions.includes(permissionKey)) return true;
-        const prefix = permissionKey.split('.')[0];
-        if (permissions.includes(`${prefix}.*`)) return true;
-        return false;
+        return keys.some((key) => {
+            if (key === 'orders.manage' || key.startsWith('analytics.')) return false;
+            if (permissions.includes('*')) return true;
+            if (permissions.includes(key)) return true;
+            const prefix = key.split('.')[0];
+            return permissions.includes(`${prefix}.*`);
+        });
     };
 
     // Navigation links per role
@@ -194,9 +197,9 @@ export const DashboardLayout: React.FC = () => {
                         { title: 'Add New Bundle', path: '/admin/bundles/create', permission: 'bundles.manage' },
                         { title: 'All Bundles', path: '/admin/bundles', permission: 'bundles.view' },
                         { title: t.sidebar.courseCategories, path: '/admin/courses/categories', permission: 'courses.categories' },
-                        { title: 'Manual Enrollment', path: '/admin/courses/manual-enrollment', permission: 'courses.view' },
+                        { title: 'Manual Enrollment', path: '/admin/courses/manual-enrollment', permission: 'courses.enroll' },
                         { title: 'Student', path: '/admin/courses/students', permission: 'courses.view' },
-                        { title: 'Access Keys', path: '/admin/access-keys', permission: 'courses.view' },
+                        { title: 'Access Keys', path: '/admin/access-keys', permission: ['courses.view', 'courses.enroll'] },
                     ]
                 },
                 { 
@@ -319,8 +322,8 @@ export const DashboardLayout: React.FC = () => {
                     permission: 'sms.settings',
                     children: [
                         { title: t.sidebar.smsConfig, path: '/admin/sms', permission: 'sms.settings' },
-                        { title: 'SMS Marketing', path: '/admin/sms/marketing', permission: 'sms.settings' },
-                        { title: 'Auto SMS Push', path: '/admin/sms/auto-push', permission: 'sms.send' },
+                        { title: 'SMS Marketing', path: '/admin/sms/marketing', permission: 'sms.send' },
+                        { title: 'Auto SMS Push', path: '/admin/sms/auto-push', permission: 'sms.settings' },
                     ]
                 },
                 { 
@@ -344,7 +347,7 @@ export const DashboardLayout: React.FC = () => {
                         { title: 'VdoCipher Configuration', path: '/admin/settings/vdocipher', permission: 'settings.manage' },
                     ]
                 },
-                { title: 'Recycle Bin', path: '/admin/trash', icon: Trash2, permission: 'courses.view' },
+                { title: 'Recycle Bin', path: '/admin/trash', icon: Trash2, permission: ['courses.delete', 'bundles.manage', 'exams.delete', 'marketing.coupons'] },
             ];
 
             if (user.role === 'admin') {

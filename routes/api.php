@@ -192,18 +192,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('student/complaints', [CourseComplaintController::class, 'submitComplaint']);
     Route::get('student/courses/{courseId}/complaints', [CourseComplaintController::class, 'getStudentCourseComplaints']);
 
-    // Complain Box Management (Admin & Teacher)
-    Route::prefix('complaints')->middleware('role:teacher,admin')->group(function () {
+    // Complain Box Management (Admin, Teacher & Staff with courses.view/edit)
+    Route::prefix('complaints')->middleware(['role:teacher,admin', 'permission:teacher,courses.view,courses.edit'])->group(function () {
         Route::get('courses', [CourseComplaintController::class, 'getCoursesWithComplaints']);
         Route::get('courses/{courseId}', [CourseComplaintController::class, 'getCourseComplaints']);
         Route::put('{complaintId}/status', [CourseComplaintController::class, 'updateStatus']);
     });
 
-    // Class Reviews & Performance Analytics (Admin & Teacher)
-    Route::prefix('class-reviews')->middleware('role:teacher,admin')->group(function () {
+    // Class Reviews & Performance Analytics (Admin, Teacher & Staff with courses.view/edit)
+    Route::prefix('class-reviews')->middleware(['role:teacher,admin', 'permission:teacher,courses.view,courses.edit'])->group(function () {
         Route::get('courses', [LessonReviewController::class, 'getCoursesForReviews']);
         Route::get('courses/{course}', [LessonReviewController::class, 'getCourseClassReviews']);
-        Route::delete('{id}', [LessonReviewController::class, 'deleteReview']);
+        Route::delete('{id}', [LessonReviewController::class, 'deleteReview'])->middleware('permission:teacher,courses.edit,courses.delete');
     });
 
     // Student Affiliate Program
@@ -214,39 +214,39 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('request-payout', [AffiliateStudentController::class, 'requestPayout']);
     });
 
-    // Exam Management (Admin & Teacher)
+    // Exam Management (Admin, Teacher & Permitted Staff)
     Route::prefix('exams')->middleware('role:teacher,admin')->group(function () {
-        Route::get('/', [ExamController::class, 'index']);
-        Route::get('/courses-list', [ExamController::class, 'coursesList']);
-        Route::post('/upload-attachment', [ExamSubmissionController::class, 'uploadAnswerAttachment']);
-        Route::post('/', [ExamController::class, 'store']);
-        Route::get('/{exam}', [ExamController::class, 'show']);
-        Route::put('/{exam}', [ExamController::class, 'update']);
-        Route::delete('/{exam}', [ExamController::class, 'destroy']);
-        Route::post('/{id}/restore', [ExamController::class, 'restore']);
-        Route::delete('/{id}/force-delete', [ExamController::class, 'forceDelete']);
+        Route::get('/', [ExamController::class, 'index'])->middleware('permission:teacher,exams.view,exams.create,exams.edit,exams.grade,exams.delete');
+        Route::get('/courses-list', [ExamController::class, 'coursesList'])->middleware('permission:teacher,exams.view,exams.create,exams.edit,exams.grade,exams.delete');
+        Route::post('/upload-attachment', [ExamSubmissionController::class, 'uploadAnswerAttachment'])->middleware('permission:teacher,exams.create,exams.edit,exams.grade');
+        Route::post('/', [ExamController::class, 'store'])->middleware('permission:teacher,exams.create');
+        Route::get('/{exam}', [ExamController::class, 'show'])->middleware('permission:teacher,exams.view,exams.create,exams.edit,exams.grade,exams.delete');
+        Route::put('/{exam}', [ExamController::class, 'update'])->middleware('permission:teacher,exams.edit');
+        Route::delete('/{exam}', [ExamController::class, 'destroy'])->middleware('permission:teacher,exams.delete');
+        Route::post('/{id}/restore', [ExamController::class, 'restore'])->middleware('permission:teacher,exams.delete');
+        Route::delete('/{id}/force-delete', [ExamController::class, 'forceDelete'])->middleware('permission:teacher,exams.delete');
 
         // Exam Builder
-        Route::get('/{exam}/questions', [ExamBuilderController::class, 'getQuestions']);
-        Route::post('/{exam}/questions', [ExamBuilderController::class, 'storeQuestion']);
-        Route::put('/{exam}/questions/{question}', [ExamBuilderController::class, 'updateQuestion']);
-        Route::delete('/{exam}/questions/{question}', [ExamBuilderController::class, 'deleteQuestion']);
-        Route::post('/{exam}/questions/reorder', [ExamBuilderController::class, 'reorderQuestions']);
-        Route::post('/questions/upload-attachment', [ExamBuilderController::class, 'uploadAttachment']);
-        Route::post('/{exam}/import-csv', [ExamBuilderController::class, 'importCsv']);
+        Route::get('/{exam}/questions', [ExamBuilderController::class, 'getQuestions'])->middleware('permission:teacher,exams.view,exams.create,exams.edit,exams.grade');
+        Route::post('/{exam}/questions', [ExamBuilderController::class, 'storeQuestion'])->middleware('permission:teacher,exams.create,exams.edit');
+        Route::put('/{exam}/questions/{question}', [ExamBuilderController::class, 'updateQuestion'])->middleware('permission:teacher,exams.edit');
+        Route::delete('/{exam}/questions/{question}', [ExamBuilderController::class, 'deleteQuestion'])->middleware('permission:teacher,exams.edit,exams.delete');
+        Route::post('/{exam}/questions/reorder', [ExamBuilderController::class, 'reorderQuestions'])->middleware('permission:teacher,exams.edit');
+        Route::post('/questions/upload-attachment', [ExamBuilderController::class, 'uploadAttachment'])->middleware('permission:teacher,exams.create,exams.edit');
+        Route::post('/{exam}/import-csv', [ExamBuilderController::class, 'importCsv'])->middleware('permission:teacher,exams.create,exams.edit');
 
         // AI Question Generation & Import
-        Route::post('/{exam}/ai/generate-questions', [AiExamQuestionController::class, 'generateQuestions']);
-        Route::post('/{exam}/ai/import-questions', [AiExamQuestionController::class, 'importQuestions']);
+        Route::post('/{exam}/ai/generate-questions', [AiExamQuestionController::class, 'generateQuestions'])->middleware('permission:teacher,exams.create,exams.edit');
+        Route::post('/{exam}/ai/import-questions', [AiExamQuestionController::class, 'importQuestions'])->middleware('permission:teacher,exams.create,exams.edit');
 
         // Submissions & Evaluation
-        Route::get('/{exam}/submissions', [ExamSubmissionController::class, 'getSubmissions']);
-        Route::get('/{exam}/submissions/{submission}', [ExamSubmissionController::class, 'getSubmissionDetails']);
-        Route::post('/{exam}/submissions/{submission}/evaluate', [ExamSubmissionController::class, 'evaluateSubmission']);
+        Route::get('/{exam}/submissions', [ExamSubmissionController::class, 'getSubmissions'])->middleware('permission:teacher,exams.grade');
+        Route::get('/{exam}/submissions/{submission}', [ExamSubmissionController::class, 'getSubmissionDetails'])->middleware('permission:teacher,exams.grade');
+        Route::post('/{exam}/submissions/{submission}/evaluate', [ExamSubmissionController::class, 'evaluateSubmission'])->middleware('permission:teacher,exams.grade');
     });
 
-    // Announcements & Student Notifications (Admin & Teacher)
-    Route::prefix('announcements')->middleware('role:teacher,admin')->group(function () {
+    // Announcements & Student Notifications (Admin, Teacher & Permitted Staff)
+    Route::prefix('announcements')->middleware(['role:teacher,admin', 'permission:teacher,announcements.manage'])->group(function () {
         Route::get('options', [AnnouncementController::class, 'options']);
         Route::post('notify-students', [AnnouncementController::class, 'notifyStudents']);
         Route::get('history', [AnnouncementController::class, 'history']);
@@ -310,7 +310,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('vdocipher/upload-proxy', [VdoCipherController::class, 'uploadProxy']);
 
     // VdoCipher settings aliases (both /api/settings/vdocipher and /api/admin/settings/vdocipher)
-    Route::prefix('settings/vdocipher')->middleware('role:admin')->group(function () {
+    Route::prefix('settings/vdocipher')->middleware(['role:admin', 'permission:settings.manage'])->group(function () {
         Route::get('/', [VdoCipherController::class, 'getSettings']);
         Route::put('/', [VdoCipherController::class, 'updateSettings']);
         Route::post('test-connection', [VdoCipherController::class, 'testConnection']);
@@ -418,23 +418,23 @@ Route::middleware('auth:sanctum')->group(function () {
     // Admin Specific Routes
     Route::prefix('admin')->middleware('role:admin')->group(function () {
         // Course Management
-        Route::get('courses', [AdminCourseController::class, 'index']);
-        Route::post('courses', [AdminCourseController::class, 'store']);
-        Route::get('courses/{course}', [AdminCourseController::class, 'show']);
-        Route::put('courses/{course}', [AdminCourseController::class, 'update']);
-        Route::delete('courses/{course}', [AdminCourseController::class, 'destroy']);
-        Route::post('courses/{id}/restore', [AdminCourseController::class, 'restore']);
-        Route::delete('courses/{id}/force-delete', [AdminCourseController::class, 'forceDelete']);
-        Route::get('teachers-list', [AdminCourseController::class, 'teachersList']);
+        Route::get('courses', [AdminCourseController::class, 'index'])->middleware('permission:courses.view,courses.create,courses.edit,courses.delete,courses.enroll,bundles.view,bundles.manage,exams.view,exams.create,exams.edit,marketing.coupons,sms.send');
+        Route::post('courses', [AdminCourseController::class, 'store'])->middleware('permission:courses.create');
+        Route::get('courses/{course}', [AdminCourseController::class, 'show'])->middleware('permission:courses.view,courses.create,courses.edit,courses.delete,courses.enroll');
+        Route::put('courses/{course}', [AdminCourseController::class, 'update'])->middleware('permission:courses.edit');
+        Route::delete('courses/{course}', [AdminCourseController::class, 'destroy'])->middleware('permission:courses.delete');
+        Route::post('courses/{id}/restore', [AdminCourseController::class, 'restore'])->middleware('permission:courses.delete');
+        Route::delete('courses/{id}/force-delete', [AdminCourseController::class, 'forceDelete'])->middleware('permission:courses.delete');
+        Route::get('teachers-list', [AdminCourseController::class, 'teachersList'])->middleware('permission:courses.view,courses.create,courses.edit');
 
         // Course Category Management
-        Route::get('categories', [AdminCategoryController::class, 'index']);
-        Route::post('categories', [AdminCategoryController::class, 'store']);
-        Route::put('categories/{category}', [AdminCategoryController::class, 'update']);
-        Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy']);
+        Route::get('categories', [AdminCategoryController::class, 'index'])->middleware('permission:courses.categories,courses.view,courses.create,courses.edit');
+        Route::post('categories', [AdminCategoryController::class, 'store'])->middleware('permission:courses.categories');
+        Route::put('categories/{category}', [AdminCategoryController::class, 'update'])->middleware('permission:courses.categories');
+        Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy'])->middleware('permission:courses.categories');
 
         // Manual Enrollment
-        Route::prefix('manual-enrollment')->group(function () {
+        Route::prefix('manual-enrollment')->middleware('permission:courses.enroll')->group(function () {
             Route::get('targets', [AdminManualEnrollmentController::class, 'targets']);
             Route::get('courses', [AdminManualEnrollmentController::class, 'courses']);
             Route::get('search-users', [AdminManualEnrollmentController::class, 'searchUsers']);
@@ -447,40 +447,40 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         // Course Access Keys Management & Student Verification
-        Route::prefix('access-keys')->group(function () {
+        Route::prefix('access-keys')->middleware('permission:courses.view,courses.edit,courses.enroll')->group(function () {
             Route::get('courses', [AdminAccessKeyController::class, 'courses']);
             Route::get('courses/{courseId}', [AdminAccessKeyController::class, 'courseStudents']);
             Route::match(['get', 'post'], 'verify', [AdminAccessKeyController::class, 'verify']);
-            Route::post('{enrollmentId}/regenerate', [AdminAccessKeyController::class, 'regenerate']);
+            Route::post('{enrollmentId}/regenerate', [AdminAccessKeyController::class, 'regenerate'])->middleware('permission:courses.edit,courses.enroll');
         });
 
         // User Management
-        Route::get('users', [AdminUserController::class, 'index']);
-        Route::post('users', [AdminUserController::class, 'store']);
-        Route::get('users/{user}', [AdminUserController::class, 'show']);
-        Route::match(['put', 'post'], 'users/{user}', [AdminUserController::class, 'update']);
-        Route::post('users/{user}/avatar', [AdminUserController::class, 'updateAvatar']);
-        Route::post('users/{user}/role', [AdminUserController::class, 'changeRole']);
-        Route::post('users/{user}/status', [AdminUserController::class, 'toggleStatus']);
-        Route::put('users/{user}/teacher-profile', [AdminUserController::class, 'updateTeacherProfile']);
-        Route::delete('users/{user}', [AdminUserController::class, 'destroy']);
+        Route::get('users', [AdminUserController::class, 'index'])->middleware('permission:users.view,users.create,users.edit,users.delete');
+        Route::post('users', [AdminUserController::class, 'store'])->middleware('permission:users.create');
+        Route::get('users/{user}', [AdminUserController::class, 'show'])->middleware('permission:users.view,users.create,users.edit,users.delete');
+        Route::match(['put', 'post'], 'users/{user}', [AdminUserController::class, 'update'])->middleware('permission:users.edit');
+        Route::post('users/{user}/avatar', [AdminUserController::class, 'updateAvatar'])->middleware('permission:users.edit');
+        Route::post('users/{user}/role', [AdminUserController::class, 'changeRole'])->middleware('permission:users.edit');
+        Route::post('users/{user}/status', [AdminUserController::class, 'toggleStatus'])->middleware('permission:users.edit');
+        Route::put('users/{user}/teacher-profile', [AdminUserController::class, 'updateTeacherProfile'])->middleware('permission:users.edit');
+        Route::delete('users/{user}', [AdminUserController::class, 'destroy'])->middleware('permission:users.delete');
 
         // Custom Roles & Permissions (RBAC)
-        Route::get('roles', [AdminRoleController::class, 'index']);
-        Route::get('roles/permissions-catalog', [AdminRoleController::class, 'permissionCatalog']);
-        Route::post('roles', [AdminRoleController::class, 'store']);
-        Route::get('roles/{role}', [AdminRoleController::class, 'show']);
-        Route::put('roles/{role}', [AdminRoleController::class, 'update']);
-        Route::delete('roles/{role}', [AdminRoleController::class, 'destroy']);
+        Route::get('roles', [AdminRoleController::class, 'index'])->middleware('permission:roles.manage,users.view,users.create,users.edit');
+        Route::get('roles/permissions-catalog', [AdminRoleController::class, 'permissionCatalog'])->middleware('permission:roles.manage');
+        Route::post('roles', [AdminRoleController::class, 'store'])->middleware('permission:roles.manage');
+        Route::get('roles/{role}', [AdminRoleController::class, 'show'])->middleware('permission:roles.manage');
+        Route::put('roles/{role}', [AdminRoleController::class, 'update'])->middleware('permission:roles.manage');
+        Route::delete('roles/{role}', [AdminRoleController::class, 'destroy'])->middleware('permission:roles.manage');
 
-        // Order Management
-        Route::get('orders', [OrderController::class, 'index']);
+        // Order Management (Read-only for orders.view; mutations strictly admin-only inside controller)
+        Route::get('orders', [OrderController::class, 'index'])->middleware('permission:orders.view');
         Route::post('orders/bulk-status', [OrderController::class, 'bulkUpdateStatus']);
         Route::post('orders/{order}/confirm-payment', [OrderController::class, 'confirmPayment']);
         Route::post('orders/{order}/reject-payment', [OrderController::class, 'rejectPayment']);
         Route::match(['put', 'post'], 'orders/{order}/status', [OrderController::class, 'updateStatus']);
 
-        // Legacy WooCommerce Orders (beta.novonex.tech accounting archive)
+        // Legacy WooCommerce Orders (strictly admin-only inside controller)
         Route::prefix('legacy-orders')->group(function () {
             Route::get('/', [AdminLegacyOrderController::class, 'index']);
             Route::get('summary', [AdminLegacyOrderController::class, 'summary']);
@@ -488,10 +488,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('export-csv', [AdminLegacyOrderController::class, 'exportCsv']);
         });
 
-        // Analytics
+        // Analytics (strictly admin-only inside controller, dashboard_only non-financial counters for staff)
         Route::get('analytics', [AnalyticsController::class, 'getStats']);
 
-        // Teachers Earnings & Payout Calculator
+        // Teachers Earnings & Payout Calculator (strictly admin-only inside controller)
         Route::prefix('teachers-earnings')->group(function () {
             Route::get('targets', [AdminTeacherEarningsController::class, 'targets']);
             Route::get('report', [AdminTeacherEarningsController::class, 'report']);
@@ -499,114 +499,121 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         // SMS Settings & Configuration
-        Route::get('sms-settings', [SmsSettingsController::class, 'getSettings']);
-        Route::put('sms-settings', [SmsSettingsController::class, 'updateSettings']);
-        Route::post('sms-settings/test', [SmsSettingsController::class, 'testSms']);
-        Route::get('sms/gateway-condition', [SmsSettingsController::class, 'getGatewayCondition']);
-        Route::get('sms/balance', [SmsSettingsController::class, 'getBalance']);
+        Route::middleware('permission:sms.settings')->group(function () {
+            Route::get('sms-settings', [SmsSettingsController::class, 'getSettings']);
+            Route::put('sms-settings', [SmsSettingsController::class, 'updateSettings']);
+            Route::post('sms-settings/test', [SmsSettingsController::class, 'testSms']);
+            Route::get('sms/gateway-condition', [SmsSettingsController::class, 'getGatewayCondition']);
+            Route::get('sms/balance', [SmsSettingsController::class, 'getBalance']);
 
-        // Auto SMS Push on Course Purchase
-        Route::get('sms/auto-push', [AutoSmsPushController::class, 'getSettings']);
-        Route::put('sms/auto-push/settings', [AutoSmsPushController::class, 'updateGeneralSettings']);
-        Route::post('sms/auto-push/courses', [AutoSmsPushController::class, 'saveCourseTemplate']);
-        Route::delete('sms/auto-push/courses/{template}', [AutoSmsPushController::class, 'deleteCourseTemplate']);
-        Route::post('sms/auto-push/test', [AutoSmsPushController::class, 'sendTestSms']);
+            // Auto SMS Push on Course Purchase
+            Route::get('sms/auto-push', [AutoSmsPushController::class, 'getSettings']);
+            Route::put('sms/auto-push/settings', [AutoSmsPushController::class, 'updateGeneralSettings']);
+            Route::post('sms/auto-push/courses', [AutoSmsPushController::class, 'saveCourseTemplate']);
+            Route::delete('sms/auto-push/courses/{template}', [AutoSmsPushController::class, 'deleteCourseTemplate']);
+            Route::post('sms/auto-push/test', [AutoSmsPushController::class, 'sendTestSms']);
+        });
 
         // Course Bundles & Bundle Builder
-        Route::get('bundles', [AdminBundleController::class, 'index']);
-        Route::post('bundles', [AdminBundleController::class, 'store']);
-        Route::get('bundles/{bundle}', [AdminBundleController::class, 'show']);
-        Route::put('bundles/{bundle}', [AdminBundleController::class, 'update']);
-        Route::delete('bundles/{bundle}', [AdminBundleController::class, 'destroy']);
-        Route::post('bundles/{id}/restore', [AdminBundleController::class, 'restore']);
-        Route::delete('bundles/{id}/force-delete', [AdminBundleController::class, 'forceDelete']);
-        Route::post('bundles/{bundle}/courses', [AdminBundleController::class, 'addCourse']);
-        Route::delete('bundles/{bundle}/courses/{course}', [AdminBundleController::class, 'removeCourse']);
-        Route::post('bundles/{bundle}/courses/reorder', [AdminBundleController::class, 'reorderCourses']);
-        Route::get('bundles/{bundle}/available-courses', [AdminBundleController::class, 'availableCourses']);
+        Route::get('bundles', [AdminBundleController::class, 'index'])->middleware('permission:bundles.view,bundles.manage');
+        Route::post('bundles', [AdminBundleController::class, 'store'])->middleware('permission:bundles.manage');
+        Route::get('bundles/{bundle}', [AdminBundleController::class, 'show'])->middleware('permission:bundles.view,bundles.manage');
+        Route::put('bundles/{bundle}', [AdminBundleController::class, 'update'])->middleware('permission:bundles.manage');
+        Route::delete('bundles/{bundle}', [AdminBundleController::class, 'destroy'])->middleware('permission:bundles.manage');
+        Route::post('bundles/{id}/restore', [AdminBundleController::class, 'restore'])->middleware('permission:bundles.manage');
+        Route::delete('bundles/{id}/force-delete', [AdminBundleController::class, 'forceDelete'])->middleware('permission:bundles.manage');
+        Route::post('bundles/{bundle}/courses', [AdminBundleController::class, 'addCourse'])->middleware('permission:bundles.manage');
+        Route::delete('bundles/{bundle}/courses/{course}', [AdminBundleController::class, 'removeCourse'])->middleware('permission:bundles.manage');
+        Route::post('bundles/{bundle}/courses/reorder', [AdminBundleController::class, 'reorderCourses'])->middleware('permission:bundles.manage');
+        Route::get('bundles/{bundle}/available-courses', [AdminBundleController::class, 'availableCourses'])->middleware('permission:bundles.view,bundles.manage');
 
         // SMS Marketing
-        Route::get('sms-marketing/courses', [SmsMarketingController::class, 'getCourses']);
-        Route::post('sms-marketing/preview', [SmsMarketingController::class, 'getPreview']);
-        Route::post('sms-marketing/send', [SmsMarketingController::class, 'sendMarketingSms']);
-        Route::get('sms-marketing/history', [SmsMarketingController::class, 'getHistory']);
+        Route::middleware('permission:sms.send')->group(function () {
+            Route::get('sms-marketing/courses', [SmsMarketingController::class, 'getCourses']);
+            Route::post('sms-marketing/preview', [SmsMarketingController::class, 'getPreview']);
+            Route::post('sms-marketing/send', [SmsMarketingController::class, 'sendMarketingSms']);
+            Route::get('sms-marketing/history', [SmsMarketingController::class, 'getHistory']);
+        });
 
-        // Marketing: Coupons Management
-        Route::get('coupons', [AdminCouponController::class, 'index']);
-        Route::post('coupons', [AdminCouponController::class, 'store']);
-        Route::get('coupons/search-users', [AdminCouponController::class, 'searchUsers']);
-        Route::get('coupons/courses-and-categories', [AdminCouponController::class, 'getCoursesAndCategories']);
-        Route::get('coupons/{id}', [AdminCouponController::class, 'show']);
-        Route::put('coupons/{id}', [AdminCouponController::class, 'update']);
-        Route::delete('coupons/{id}', [AdminCouponController::class, 'destroy']);
-        Route::post('coupons/{id}/restore', [AdminCouponController::class, 'restore']);
-        Route::delete('coupons/{id}/force-delete', [AdminCouponController::class, 'forceDelete']);
-        Route::post('coupons/{id}/toggle-status', [AdminCouponController::class, 'toggleStatus']);
+        // Marketing: Coupons & Dynamic Offer Builder
+        Route::middleware('permission:marketing.coupons')->group(function () {
+            Route::get('coupons', [AdminCouponController::class, 'index']);
+            Route::post('coupons', [AdminCouponController::class, 'store']);
+            Route::get('coupons/search-users', [AdminCouponController::class, 'searchUsers']);
+            Route::get('coupons/courses-and-categories', [AdminCouponController::class, 'getCoursesAndCategories']);
+            Route::get('coupons/{id}', [AdminCouponController::class, 'show']);
+            Route::put('coupons/{id}', [AdminCouponController::class, 'update']);
+            Route::delete('coupons/{id}', [AdminCouponController::class, 'destroy']);
+            Route::post('coupons/{id}/restore', [AdminCouponController::class, 'restore']);
+            Route::delete('coupons/{id}/force-delete', [AdminCouponController::class, 'forceDelete']);
+            Route::post('coupons/{id}/toggle-status', [AdminCouponController::class, 'toggleStatus']);
 
-        // Marketing: Dynamic Offer Builder
-        Route::get('dynamic-offers', [AdminDynamicOfferController::class, 'index']);
-        Route::post('dynamic-offers', [AdminDynamicOfferController::class, 'store']);
-        Route::get('dynamic-offers/courses-and-categories', [AdminDynamicOfferController::class, 'getCoursesAndCategories']);
-        Route::get('dynamic-offers/{id}', [AdminDynamicOfferController::class, 'show']);
-        Route::put('dynamic-offers/{id}', [AdminDynamicOfferController::class, 'update']);
-        Route::delete('dynamic-offers/{id}', [AdminDynamicOfferController::class, 'destroy']);
-        Route::post('dynamic-offers/{id}/toggle-status', [AdminDynamicOfferController::class, 'toggleStatus']);
+            Route::get('dynamic-offers', [AdminDynamicOfferController::class, 'index']);
+            Route::post('dynamic-offers', [AdminDynamicOfferController::class, 'store']);
+            Route::get('dynamic-offers/courses-and-categories', [AdminDynamicOfferController::class, 'getCoursesAndCategories']);
+            Route::get('dynamic-offers/{id}', [AdminDynamicOfferController::class, 'show']);
+            Route::put('dynamic-offers/{id}', [AdminDynamicOfferController::class, 'update']);
+            Route::delete('dynamic-offers/{id}', [AdminDynamicOfferController::class, 'destroy']);
+            Route::post('dynamic-offers/{id}/toggle-status', [AdminDynamicOfferController::class, 'toggleStatus']);
 
-        // Aliases with admin/ prefix for dynamic offers
-        Route::get('admin/dynamic-offers', [AdminDynamicOfferController::class, 'index']);
-        Route::post('admin/dynamic-offers', [AdminDynamicOfferController::class, 'store']);
-        Route::get('admin/dynamic-offers/courses-and-categories', [AdminDynamicOfferController::class, 'getCoursesAndCategories']);
-        Route::get('admin/dynamic-offers/{id}', [AdminDynamicOfferController::class, 'show']);
-        Route::put('admin/dynamic-offers/{id}', [AdminDynamicOfferController::class, 'update']);
-        Route::delete('admin/dynamic-offers/{id}', [AdminDynamicOfferController::class, 'destroy']);
-        Route::post('admin/dynamic-offers/{id}/toggle-status', [AdminDynamicOfferController::class, 'toggleStatus']);
+            // Aliases with admin/ prefix for dynamic offers
+            Route::get('admin/dynamic-offers', [AdminDynamicOfferController::class, 'index']);
+            Route::post('admin/dynamic-offers', [AdminDynamicOfferController::class, 'store']);
+            Route::get('admin/dynamic-offers/courses-and-categories', [AdminDynamicOfferController::class, 'getCoursesAndCategories']);
+            Route::get('admin/dynamic-offers/{id}', [AdminDynamicOfferController::class, 'show']);
+            Route::put('admin/dynamic-offers/{id}', [AdminDynamicOfferController::class, 'update']);
+            Route::delete('admin/dynamic-offers/{id}', [AdminDynamicOfferController::class, 'destroy']);
+            Route::post('admin/dynamic-offers/{id}/toggle-status', [AdminDynamicOfferController::class, 'toggleStatus']);
+        });
 
         // Website Settings & Appearance (Header / Footer Builder / Manual Payment)
-        Route::put('website-settings', [WebsiteSettingsController::class, 'updateSettings']);
-        Route::put('website-settings/header', [WebsiteSettingsController::class, 'updateHeaderSettings']);
-        Route::put('website-settings/footer', [WebsiteSettingsController::class, 'updateFooterSettings']);
-        Route::put('website-settings/manual-payment', [WebsiteSettingsController::class, 'updateManualPaymentSettings']);
+        Route::put('website-settings', [WebsiteSettingsController::class, 'updateSettings'])->middleware('permission:settings.manage,appearance.manage');
+        Route::put('website-settings/header', [WebsiteSettingsController::class, 'updateHeaderSettings'])->middleware('permission:appearance.manage');
+        Route::put('website-settings/footer', [WebsiteSettingsController::class, 'updateFooterSettings'])->middleware('permission:appearance.manage');
+        Route::put('website-settings/manual-payment', [WebsiteSettingsController::class, 'updateManualPaymentSettings'])->middleware('permission:payments.manual');
 
         // shurjoPay Integration Settings
-        Route::prefix('payments/shurjopay')->group(function () {
+        Route::prefix('payments/shurjopay')->middleware('permission:payments.shurjopay')->group(function () {
             Route::get('/', [ShurjopayController::class, 'getSettings']);
             Route::put('/', [ShurjopayController::class, 'updateSettings']);
             Route::post('test-connection', [ShurjopayController::class, 'testConnection']);
         });
 
         // VdoCipher Configuration & Upload
-        Route::prefix('settings/vdocipher')->group(function () {
+        Route::prefix('settings/vdocipher')->middleware('permission:settings.manage')->group(function () {
             Route::get('/', [VdoCipherController::class, 'getSettings']);
             Route::put('/', [VdoCipherController::class, 'updateSettings']);
             Route::post('test-connection', [VdoCipherController::class, 'testConnection']);
         });
-        Route::post('vdocipher/upload-credentials', [VdoCipherController::class, 'getUploadCredentials']);
+        Route::post('vdocipher/upload-credentials', [VdoCipherController::class, 'getUploadCredentials'])->middleware('permission:courses.edit,courses.create,settings.manage');
 
         // Media Library
-        Route::get('media', [MediaController::class, 'index']);
-        Route::post('media', [MediaController::class, 'store']);
-        Route::delete('media/{media}', [MediaController::class, 'destroy']);
+        Route::get('media', [MediaController::class, 'index'])->middleware('permission:media.manage,courses.create,courses.edit,bundles.manage,pages.manage,appearance.manage');
+        Route::post('media', [MediaController::class, 'store'])->middleware('permission:media.manage,courses.create,courses.edit,bundles.manage,pages.manage,appearance.manage');
+        Route::delete('media/{media}', [MediaController::class, 'destroy'])->middleware('permission:media.manage');
 
         // Pages Management & Visual Page Builder
-        Route::get('pages', [AdminPageController::class, 'index']);
-        Route::post('pages', [AdminPageController::class, 'store']);
-        Route::post('pages/sync-categories', [AdminPageController::class, 'syncCategories']);
-        Route::get('pages/{id}', [AdminPageController::class, 'show']);
-        Route::put('pages/{id}', [AdminPageController::class, 'update']);
-        Route::delete('pages/{id}', [AdminPageController::class, 'destroy']);
-        Route::post('pages/{id}/toggle-status', [AdminPageController::class, 'toggleStatus']);
-        Route::post('pages/{id}/duplicate', [AdminPageController::class, 'duplicate']);
-        Route::post('pages/{id}/reset-template', [AdminPageController::class, 'resetTemplate']);
+        Route::middleware('permission:pages.manage')->group(function () {
+            Route::get('pages', [AdminPageController::class, 'index']);
+            Route::post('pages', [AdminPageController::class, 'store']);
+            Route::post('pages/sync-categories', [AdminPageController::class, 'syncCategories']);
+            Route::get('pages/{id}', [AdminPageController::class, 'show']);
+            Route::put('pages/{id}', [AdminPageController::class, 'update']);
+            Route::delete('pages/{id}', [AdminPageController::class, 'destroy']);
+            Route::post('pages/{id}/toggle-status', [AdminPageController::class, 'toggleStatus']);
+            Route::post('pages/{id}/duplicate', [AdminPageController::class, 'duplicate']);
+            Route::post('pages/{id}/reset-template', [AdminPageController::class, 'resetTemplate']);
+        });
 
         // AI Configuration (OpenAI Model Settings)
-        Route::prefix('ai')->group(function () {
+        Route::prefix('ai')->middleware('permission:settings.manage')->group(function () {
             Route::get('settings', [NexPilotAdminController::class, 'getSettings']);
             Route::match(['post', 'put'], 'settings', [NexPilotAdminController::class, 'updateSettings']);
             Route::post('test-connection', [NexPilotAdminController::class, 'testConnection']);
         });
 
         // NexPilot AI Management
-        Route::prefix('nexpilot')->group(function () {
+        Route::prefix('nexpilot')->middleware('permission:courses.edit,settings.manage')->group(function () {
             Route::get('/', [NexPilotAdminController::class, 'index']);
             Route::get('courses', [NexPilotAdminController::class, 'getEligibleCourses']);
             Route::post('/', [NexPilotAdminController::class, 'store']);
@@ -628,7 +635,7 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         // Affiliate Management
-        Route::prefix('affiliate')->group(function () {
+        Route::prefix('affiliate')->middleware('permission:marketing.affiliates')->group(function () {
             Route::get('settings', [AffiliateAdminController::class, 'getGeneralSettings']);
             Route::put('settings', [AffiliateAdminController::class, 'updateGeneralSettings']);
             Route::get('courses', [AffiliateAdminController::class, 'getCourseSettings']);
@@ -641,7 +648,7 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         // Points Management & Rules
-        Route::prefix('points')->group(function () {
+        Route::prefix('points')->middleware('permission:settings.manage,marketing.coupons')->group(function () {
             Route::get('settings', [AdminPointController::class, 'getSettings']);
             Route::put('settings', [AdminPointController::class, 'updateSettings']);
             Route::get('transactions', [AdminPointController::class, 'getTransactions']);

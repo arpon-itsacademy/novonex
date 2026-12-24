@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { apiClient, formatBDT } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import {
     Trash2,
     RotateCcw,
@@ -18,15 +19,37 @@ import { Link } from 'react-router-dom';
 type TrashTab = 'courses' | 'bundles' | 'exams' | 'coupons';
 
 export const AdminTrashPage: React.FC = () => {
-    const [activeTab, setActiveTab] = useState<TrashTab>('courses');
+    const { hasPermission } = useAuth();
+    const tabConfig = useMemo(() => {
+        const allTabs = [
+            { id: 'courses' as TrashTab, label: 'Courses', icon: BookOpen, color: 'text-indigo-600', permission: 'courses.delete' },
+            { id: 'bundles' as TrashTab, label: 'Bundles', icon: Boxes, color: 'text-sky-600', permission: 'bundles.manage' },
+            { id: 'exams' as TrashTab, label: 'Exams', icon: ClipboardList, color: 'text-purple-600', permission: 'exams.delete' },
+            { id: 'coupons' as TrashTab, label: 'Coupons', icon: TicketPercent, color: 'text-emerald-600', permission: 'marketing.coupons' },
+        ];
+        return allTabs.filter((t) => hasPermission(t.permission));
+    }, [hasPermission]);
+
+    const [activeTab, setActiveTab] = useState<TrashTab>(() => tabConfig[0]?.id || 'courses');
     const [items, setItems] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
 
     useEffect(() => {
+        if (tabConfig.length > 0 && !tabConfig.some((t) => t.id === activeTab)) {
+            setActiveTab(tabConfig[0].id);
+        }
+    }, [tabConfig, activeTab]);
+
+    useEffect(() => {
+        if (tabConfig.length === 0) {
+            setItems([]);
+            setLoading(false);
+            return;
+        }
         fetchTrashItems();
-    }, [activeTab, search]);
+    }, [activeTab, search, tabConfig.length]);
 
     const fetchTrashItems = async () => {
         setLoading(true);
@@ -103,12 +126,17 @@ export const AdminTrashPage: React.FC = () => {
         }
     };
 
-    const tabConfig = [
-        { id: 'courses' as TrashTab, label: 'Courses', icon: BookOpen, color: 'text-indigo-600' },
-        { id: 'bundles' as TrashTab, label: 'Bundles', icon: Boxes, color: 'text-sky-600' },
-        { id: 'exams' as TrashTab, label: 'Exams', icon: ClipboardList, color: 'text-purple-600' },
-        { id: 'coupons' as TrashTab, label: 'Coupons', icon: TicketPercent, color: 'text-emerald-600' },
-    ];
+    if (tabConfig.length === 0) {
+        return (
+            <div className="max-w-3xl mx-auto p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
+                <Trash2 className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                <h2 className="text-lg font-black text-slate-900 dark:text-white">No Recycle Bin Access</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Your role does not have delete permission for courses, bundles, exams, or coupons.
+                </p>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6 max-w-7xl">

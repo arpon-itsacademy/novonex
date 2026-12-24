@@ -47,7 +47,7 @@ class CustomRoleAdminEscalationTest extends TestCase
             'name' => 'User Manager',
             'slug' => 'user-manager',
             'description' => 'Can manage students and teachers',
-            'permissions' => ['users.view', 'users.create', 'users.edit', 'users.delete', 'users.roles'],
+            'permissions' => ['users.view', 'users.create', 'users.edit', 'users.delete', 'roles.manage', 'orders.view'],
             'is_system' => false,
         ]);
 
