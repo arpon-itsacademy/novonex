@@ -358,10 +358,48 @@ class VdoCipherController extends Controller
             ], 422);
         }
 
+        $isOffline = $request->boolean('offline');
+        $rentalDuration = null;
+        $offlineExpiresAt = null;
+
+        if ($isOffline) {
+            // Default 15 days offline DRM license for lifetime access / staff, capped by student's enrollment expiry
+            $defaultRental = 15 * 86400;
+            $maxRental = 30 * 86400;
+            $minRental = 3600;
+
+            $enrollment = Enrollment::where('user_id', $user->id)
+                ->where('course_id', $lesson->course_id)
+                ->activeValid()
+                ->first();
+
+            $effectiveExpiry = $enrollment ? $enrollment->getEffectiveExpiresAt() : null;
+            if ($effectiveExpiry !== null) {
+                $remainingSeconds = max(0, now()->diffInSeconds($effectiveExpiry, false));
+                if ($remainingSeconds < $minRental && ! $user->isAdmin() && ! $user->canPreviewCourses()) {
+                    return response()->json([
+                        'message' => 'Your course access is expiring too soon to download this video offline.',
+                    ], 403);
+                }
+                $rentalDuration = (int) min($maxRental, max($minRental, $remainingSeconds));
+            } else {
+                $rentalDuration = $defaultRental;
+            }
+
+            $offlineExpiresAt = now()->addSeconds($rentalDuration)->toIso8601String();
+        }
+
         // Dynamic DRM Watermark setup (student anti-piracy overlay)
         $payload = [
             'ttl' => 300,
         ];
+
+        if ($isOffline && $rentalDuration !== null) {
+            $payload['licenseRules'] = json_encode([
+                'canPersist' => true,
+                'rentalDuration' => $rentalDuration,
+            ]);
+        }
 
         if (!empty($vdoSettings['watermark_enabled'])) {
             $watermarkText = $user->name . ' (' . ($user->phone ?: $user->email) . ')';
@@ -400,6 +438,9 @@ class VdoCipherController extends Controller
                 'playbackInfo' => $otpData['playbackInfo'] ?? null,
                 'videoId' => $videoId,
                 'embedUrl' => "https://player.vdocipher.com/v2/?otp=" . ($otpData['otp'] ?? '') . "&playbackInfo=" . ($otpData['playbackInfo'] ?? ''),
+                'offline' => $isOffline,
+                'rentalDuration' => $rentalDuration,
+                'expiresAt' => $offlineExpiresAt,
             ]);
         } catch (\Throwable $e) {
             Log::error('VdoCipher OTP generation error: ' . $e->getMessage());

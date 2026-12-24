@@ -6,6 +6,7 @@ import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { AuthProvider } from '../src/context/AuthContext';
 import { AppConfigProvider } from '../src/context/AppConfigContext';
 import { CartProvider } from '../src/context/CartContext';
+import { OfflineProvider } from '../src/context/OfflineContext';
 
 function RootNavigator() {
   const { colors, isDark } = useTheme();
@@ -30,6 +31,7 @@ function RootNavigator() {
         <Stack.Screen name="exam/[examId]" options={{ title: 'Online Exam' }} />
         <Stack.Screen name="cart" options={{ title: 'Cart & Checkout' }} />
         <Stack.Screen name="orders" options={{ title: 'My Orders' }} />
+        <Stack.Screen name="downloads" options={{ title: 'Offline Downloads' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="devices" options={{ title: 'Active Devices' }} />
       </Stack>
@@ -44,7 +46,9 @@ export default function RootLayout() {
         <AuthProvider>
           <AppConfigProvider>
             <CartProvider>
-              <RootNavigator />
+              <OfflineProvider>
+                <RootNavigator />
+              </OfflineProvider>
             </CartProvider>
           </AppConfigProvider>
         </AuthProvider>

@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAppConfig } from '../../src/context/AppConfigContext';
+import { useOffline } from '../../src/context/OfflineContext';
 import { EmptyState } from '../../src/components/EmptyState';
 
 export default function ProfileScreen() {
@@ -14,6 +15,7 @@ export default function ProfileScreen() {
   const { colors, isDark, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
   const { lastSyncedAt, syncFromBackend } = useAppConfig();
+  const { items: offlineItems } = useOffline();
 
   if (!user) {
     return (
@@ -41,6 +43,11 @@ export default function ProfileScreen() {
   }
 
   const menuItems = [
+    {
+      label: `Offline Downloads${offlineItems.length > 0 ? ` (${offlineItems.length})` : ''}`,
+      icon: 'cloud-download-outline' as const,
+      route: '/downloads',
+    },
     { label: 'My Orders & Receipts', icon: 'receipt-outline' as const, route: '/orders' },
     {
       label: `Notifications${(user.unread_notifications_count || 0) > 0 ? ` (${user.unread_notifications_count})` : ''}`,

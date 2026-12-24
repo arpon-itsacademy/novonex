@@ -18,6 +18,7 @@ import { apiClient, SITE_URL } from '../../src/api/client';
 import { CourseSection, Lesson, LessonComment } from '../../src/types';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
+import { useOffline } from '../../src/context/OfflineContext';
 
 const VIDEO_HEIGHT = Math.round((Dimensions.get('window').width * 9) / 16);
 
@@ -55,13 +56,22 @@ function buildVideoHtml(videoUrl?: string | null, vdoEmbedUrl?: string | null): 
 }
 
 export default function ClassroomScreen() {
-  const { courseId, lessonId: initialLessonId } = useLocalSearchParams<{
+  const { courseId, lessonId: initialLessonId, offlineUri } = useLocalSearchParams<{
     courseId: string;
     lessonId?: string;
+    offlineUri?: string;
   }>();
   const router = useRouter();
   const { colors } = useTheme();
   const { token } = useAuth();
+  const {
+    progressMap,
+    isDownloaded,
+    getOfflineItem,
+    downloadLessonVideo,
+    downloadAttachment,
+    openMaterial,
+  } = useOffline();
 
   const [currentLessonId, setCurrentLessonId] = useState<string | null>(initialLessonId || null);
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -194,15 +204,54 @@ export default function ClassroomScreen() {
     }
   };
 
-  const handleOpenAttachment = async (attachmentId: number) => {
+  const handleOpenAttachment = async (attachmentId: number, fileName: string, fileType: string) => {
+    const saved = getOfflineItem(`attachment:${attachmentId}`);
+    if (saved) {
+      await openMaterial(saved);
+      return;
+    }
     const url = `${SITE_URL}/api/learning/attachments/${attachmentId}/download${
       token ? `?token=${encodeURIComponent(token)}` : ''
     }`;
     await WebBrowser.openBrowserAsync(url);
   };
 
-  const videoHtml = buildVideoHtml(lesson?.video_url, vdoEmbedUrl);
+  const handleSaveLessonOffline = async () => {
+    if (!lesson) return;
+    const res = await downloadLessonVideo({
+      courseId: Number(courseId),
+      courseTitle: lesson.section?.title || `Course #${courseId}`,
+      lessonId: lesson.id,
+      lessonTitle: lesson.title,
+      videoUrl: lesson.video_url,
+      isVdoCipher,
+    });
+    Alert.alert(res.ok ? 'Saved Offline' : 'Offline Download Info', res.message);
+  };
+
+  const handleSaveMaterialOffline = async (attId: number, fileName: string, fileType: string) => {
+    if (!lesson) return;
+    const res = await downloadAttachment({
+      attachmentId: attId,
+      fileName,
+      fileType,
+      courseId: Number(courseId),
+      courseTitle: lesson.section?.title || `Course #${courseId}`,
+      lessonId: lesson.id,
+      lessonTitle: lesson.title,
+      token,
+    });
+    Alert.alert(res.ok ? 'Saved Offline' : 'Download Failed', res.message);
+  };
+
+  const savedOfflineVideo = lesson ? getOfflineItem(`lesson:${lesson.id}`) : undefined;
+  const effectiveOfflineVideoUri = offlineUri || savedOfflineVideo?.localUri || null;
+  const videoHtml = effectiveOfflineVideoUri
+    ? buildVideoHtml(effectiveOfflineVideoUri, null)
+    : buildVideoHtml(lesson?.video_url, vdoEmbedUrl);
   const isDone = lesson ? completedIds.includes(lesson.id) : false;
+  const lessonDownloadPct = lesson ? progressMap[`lesson:${lesson.id}`] : undefined;
+  const lessonSavedOffline = lesson ? isDownloaded(`lesson:${lesson.id}`) : false;
 
   return (
     <View style={[styles.wrap, { backgroundColor: colors.bg }]}>
@@ -251,6 +300,30 @@ export default function ClassroomScreen() {
               </Text>
             )}
           </View>
+          <TouchableOpacity
+            disabled={lessonDownloadPct !== undefined}
+            onPress={handleSaveLessonOffline}
+            style={[
+              styles.doneBtn,
+              {
+                backgroundColor: lessonSavedOffline ? colors.primarySoft : colors.surfaceMuted,
+                borderColor: lessonSavedOffline ? colors.primary : colors.border,
+              },
+            ]}
+          >
+            <Ionicons
+              name={lessonSavedOffline ? 'cloud-done' : 'cloud-download-outline'}
+              size={17}
+              color={lessonSavedOffline ? colors.primary : colors.textSecondary}
+            />
+            <Text style={{ color: lessonSavedOffline ? colors.primary : colors.textSecondary, fontSize: 11.5, fontWeight: '800' }}>
+              {lessonDownloadPct !== undefined
+                ? `${lessonDownloadPct}%`
+                : lessonSavedOffline
+                  ? 'Offline'
+                  : 'Save'}
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity
             disabled={togglingDone}
             onPress={handleToggleComplete}
@@ -347,24 +420,45 @@ export default function ClassroomScreen() {
                 No lecture sheets or attachments for this lesson.
               </Text>
             ) : (
-              lesson.attachments.map((att) => (
-                <TouchableOpacity
-                  key={att.id}
-                  onPress={() => handleOpenAttachment(att.id)}
-                  style={[styles.attCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                >
-                  <Ionicons name="document-attach-outline" size={22} color={colors.primary} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.attName, { color: colors.text }]} numberOfLines={1}>
-                      {att.file_name}
-                    </Text>
-                    <Text style={{ color: colors.textMuted, fontSize: 11, textTransform: 'uppercase' }}>
-                      {att.file_type}
-                    </Text>
+              lesson.attachments.map((att) => {
+                const attKey = `attachment:${att.id}`;
+                const attSaved = isDownloaded(attKey);
+                const attPct = progressMap[attKey];
+                return (
+                  <View
+                    key={att.id}
+                    style={[styles.attCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  >
+                    <TouchableOpacity
+                      onPress={() => handleOpenAttachment(att.id, att.file_name, att.file_type)}
+                      style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                    >
+                      <Ionicons name="document-attach-outline" size={22} color={colors.primary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.attName, { color: colors.text }]} numberOfLines={1}>
+                          {att.file_name}
+                        </Text>
+                        <Text style={{ color: attSaved ? colors.emerald : colors.textMuted, fontSize: 11, fontWeight: '700' }}>
+                          {attSaved ? 'SAVED OFFLINE • TAP TO OPEN' : att.file_type.toUpperCase()}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+
+                    {!attSaved && !att.file_path.startsWith('http') && (
+                      <TouchableOpacity
+                        disabled={attPct !== undefined}
+                        onPress={() => handleSaveMaterialOffline(att.id, att.file_name, att.file_type)}
+                        style={[styles.doneBtn, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}
+                      >
+                        <Ionicons name="cloud-download-outline" size={16} color={colors.primary} />
+                        <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>
+                          {attPct !== undefined ? `${attPct}%` : 'Offline'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
-                  <Ionicons name="download-outline" size={20} color={colors.primary} />
-                </TouchableOpacity>
-              ))
+                );
+              })
             )}
           </View>
         )}

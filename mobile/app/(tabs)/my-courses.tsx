@@ -18,12 +18,14 @@ import { apiClient, resolveMediaUrl } from '../../src/api/client';
 import { EnrolledCourseItem } from '../../src/types';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
+import { useOffline } from '../../src/context/OfflineContext';
 import { EmptyState } from '../../src/components/EmptyState';
 
 export default function MyCoursesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
+  const { items: offlineItems } = useOffline();
 
   const [courses, setCourses] = useState<EnrolledCourseItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,11 +76,22 @@ export default function MyCoursesScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <Text style={[styles.heading, { color: colors.text }]}>My Learning</Text>
-        <Text style={[styles.sub, { color: colors.textMuted }]}>
-          {courses.length} Enrolled Course{courses.length === 1 ? '' : 's'}
-        </Text>
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+        <View>
+          <Text style={[styles.heading, { color: colors.text }]}>My Learning</Text>
+          <Text style={[styles.sub, { color: colors.textMuted }]}>
+            {courses.length} Enrolled Course{courses.length === 1 ? '' : 's'}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => router.push('/downloads')}
+          style={[styles.secondaryBtn, { backgroundColor: colors.primarySoft }]}
+        >
+          <Ionicons name="cloud-download-outline" size={16} color={colors.primary} />
+          <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+            Offline ({offlineItems.length})
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {loading ? (
