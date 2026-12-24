@@ -5,13 +5,10 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Alert,
   StyleSheet,
-  Dimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { WebView } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient, SITE_URL } from '../../src/api/client';
@@ -19,41 +16,7 @@ import { CourseSection, Lesson, LessonComment } from '../../src/types';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useOffline } from '../../src/context/OfflineContext';
-
-const VIDEO_HEIGHT = Math.round((Dimensions.get('window').width * 9) / 16);
-
-function buildVideoHtml(videoUrl?: string | null, vdoEmbedUrl?: string | null): string | null {
-  if (vdoEmbedUrl) {
-    if (vdoEmbedUrl.trim().startsWith('<iframe')) {
-      return `<!DOCTYPE html><html><body style="margin:0;background:#000;overflow:hidden">${vdoEmbedUrl.replace(
-        /<iframe/i,
-        '<iframe style="width:100vw;height:100vh;border:0"'
-      )}</body></html>`;
-    }
-    return `<!DOCTYPE html><html><body style="margin:0;background:#000;overflow:hidden"><iframe src="${vdoEmbedUrl}" style="width:100vw;height:100vh;border:0" allow="encrypted-media; fullscreen" allowfullscreen></iframe></body></html>`;
-  }
-
-  if (!videoUrl) return null;
-  const raw = videoUrl.trim();
-
-  // YouTube extract
-  const ytMatch = raw.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
-  if (ytMatch) {
-    const embed = `https://www.youtube.com/embed/${ytMatch[1]}?rel=0&modestbranding=1&playsinline=1`;
-    return `<!DOCTYPE html><html><body style="margin:0;background:#000;overflow:hidden"><iframe src="${embed}" style="width:100vw;height:100vh;border:0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
-  }
-
-  // Direct MP4 / video file
-  if (/\.(mp4|m3u8|webm)(\?|$)/i.test(raw)) {
-    return `<!DOCTYPE html><html><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh"><video src="${raw}" controls playsinline style="width:100%;height:100%;object-fit:contain"></video></body></html>`;
-  }
-
-  if (raw.startsWith('<iframe')) {
-    return `<!DOCTYPE html><html><body style="margin:0;background:#000;overflow:hidden">${raw}</body></html>`;
-  }
-
-  return `<!DOCTYPE html><html><body style="margin:0;background:#000;overflow:hidden"><iframe src="${raw}" style="width:100vw;height:100vh;border:0" allowfullscreen></iframe></body></html>`;
-}
+import { NativeVideoPlayer } from '../../src/components/NativeVideoPlayer';
 
 export default function ClassroomScreen() {
   const { courseId, lessonId: initialLessonId, offlineUri } = useLocalSearchParams<{
@@ -246,46 +209,53 @@ export default function ClassroomScreen() {
 
   const savedOfflineVideo = lesson ? getOfflineItem(`lesson:${lesson.id}`) : undefined;
   const effectiveOfflineVideoUri = offlineUri || savedOfflineVideo?.localUri || null;
-  const videoHtml = effectiveOfflineVideoUri
-    ? buildVideoHtml(effectiveOfflineVideoUri, null)
-    : buildVideoHtml(lesson?.video_url, vdoEmbedUrl);
   const isDone = lesson ? completedIds.includes(lesson.id) : false;
   const lessonDownloadPct = lesson ? progressMap[`lesson:${lesson.id}`] : undefined;
   const lessonSavedOffline = lesson ? isDownloaded(`lesson:${lesson.id}`) : false;
 
+  const flatLessons = useMemo(() => sections.flatMap((s) => s.lessons || []), [sections]);
+  const currentIdx = flatLessons.findIndex((l) => l.id === lesson?.id);
+  const prevLesson = currentIdx > 0 ? flatLessons[currentIdx - 1] : null;
+  const nextLesson = currentIdx >= 0 && currentIdx < flatLessons.length - 1 ? flatLessons[currentIdx + 1] : null;
+
   return (
     <View style={[styles.wrap, { backgroundColor: colors.bg }]}>
-      {/* Cinema Video Area */}
-      <View style={styles.playerBox}>
-        {loading || vdoLoading ? (
-          <View style={styles.playerCenter}>
-            <ActivityIndicator size="large" color="#38bdf8" />
-            <Text style={styles.playerMsg}>
-              {vdoLoading ? 'Securing DRM video stream...' : 'Loading classroom...'}
-            </Text>
-          </View>
-        ) : vdoError ? (
-          <View style={styles.playerCenter}>
-            <Ionicons name="alert-circle" size={32} color="#fb7185" />
-            <Text style={styles.playerMsg}>{vdoError}</Text>
-          </View>
-        ) : videoHtml ? (
-          <WebView
-            source={{ html: videoHtml, baseUrl: SITE_URL }}
-            allowsFullscreenVideo
-            allowsInlineMediaPlayback
-            mediaPlaybackRequiresUserAction={false}
-            javaScriptEnabled
-            domStorageEnabled
-            style={styles.webview}
-          />
-        ) : (
-          <View style={styles.playerCenter}>
-            <Ionicons name="videocam-off-outline" size={34} color="#64748b" />
-            <Text style={styles.playerMsg}>No video attached to this lesson.</Text>
-          </View>
-        )}
-      </View>
+      {/* Native Cinema Video Player (ExoPlayer/AVPlayer + Direct VdoCipher DRM + YouTube) */}
+      <NativeVideoPlayer
+        videoUrl={lesson?.video_url}
+        vdoEmbedUrl={vdoEmbedUrl}
+        offlineUri={effectiveOfflineVideoUri}
+        loading={loading || vdoLoading}
+        loadingLabel={vdoLoading ? 'Securing DRM video stream...' : 'Loading classroom...'}
+        error={vdoError}
+      />
+
+      {/* Previous / Next Class Bar */}
+      {(prevLesson || nextLesson) && (
+        <View style={[styles.navRow, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <TouchableOpacity
+            disabled={!prevLesson}
+            onPress={() => prevLesson && setCurrentLessonId(String(prevLesson.id))}
+            style={[styles.navPill, { opacity: prevLesson ? 1 : 0.35 }]}
+          >
+            <Ionicons name="chevron-back" size={16} color={colors.text} />
+            <Text style={[styles.navText, { color: colors.text }]}>Previous</Text>
+          </TouchableOpacity>
+
+          <Text style={{ color: colors.textMuted, fontSize: 11.5, fontWeight: '700' }}>
+            Class {currentIdx + 1} of {flatLessons.length}
+          </Text>
+
+          <TouchableOpacity
+            disabled={!nextLesson}
+            onPress={() => nextLesson && setCurrentLessonId(String(nextLesson.id))}
+            style={[styles.navPill, { opacity: nextLesson ? 1 : 0.35 }]}
+          >
+            <Text style={[styles.navText, { color: colors.primary }]}>Next Class</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Lesson Title + Complete Toggle */}
       {lesson && (
@@ -511,10 +481,22 @@ export default function ClassroomScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  playerBox: { width: '100%', height: VIDEO_HEIGHT, backgroundColor: '#000' },
-  playerCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16 },
-  playerMsg: { color: '#cbd5e1', fontSize: 13, textAlign: 'center' },
-  webview: { flex: 1, backgroundColor: '#000' },
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  navPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
+  navText: { fontSize: 12.5, fontWeight: '800' },
   titleBar: {
     flexDirection: 'row',
     alignItems: 'center',

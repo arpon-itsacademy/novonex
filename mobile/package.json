@@ -31,6 +31,7 @@
     "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
+    "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
@@ -41,7 +42,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@types/react": "~18.3.12",
+    "@types/react": "~19.3.0",
     "typescript": "^5.7.3"
   }
 }

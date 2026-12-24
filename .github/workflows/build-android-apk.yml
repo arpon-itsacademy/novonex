@@ -1,0 +1,74 @@
+name: Build NovoNex Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm install --no-audit --no-fund
+
+      - name: Expo Prebuild (Android)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build signed installable Android APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p release-apk
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk release-apk/NovoNex-Android.apk
+          ls -lh release-apk/NovoNex-Android.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovoNex-Android-APK
+          path: release-apk/NovoNex-Android.apk
+          retention-days: 30
+
+      - name: Publish Latest Android APK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-latest
+          name: NovoNex Android App (Latest APK)
+          body: |
+            Installable Android APK for **NovoNex** (auto-synced with `https://nexcourses.com/api`).
+
+            - Download `NovoNex-Android.apk` below and tap to install on Android.
+            - Commit: `${{ github.sha }}`
+          files: release-apk/NovoNex-Android.apk
+          make_latest: true

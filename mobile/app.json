@@ -3,11 +3,13 @@
     "name": "NovoNex",
     "slug": "novonex-app",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "scheme": "novonex",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "splash": {
+      "image": "./assets/splash-icon.png",
       "backgroundColor": "#020617",
       "resizeMode": "contain"
     },
@@ -20,7 +22,9 @@
     },
     "android": {
       "package": "com.nexcourses.novonex",
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#020617"
       },
       "permissions": [
@@ -36,7 +40,8 @@
       "expo-router",
       "expo-secure-store",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": false

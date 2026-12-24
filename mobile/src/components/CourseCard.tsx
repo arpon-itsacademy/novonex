@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Image, Pressable, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { Course } from '../types';
 import { formatBDT, getEffectivePrice, resolveMediaUrl } from '../api/client';
 import { useTheme } from '../context/ThemeContext';
@@ -25,15 +26,19 @@ export const CourseCard: React.FC<Props> = ({ course, onPress, compact = false }
   const inCart = isInCart(course.id);
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={onPress}
-      style={[
+    <Pressable
+      android_ripple={{ color: colors.primarySoft }}
+      onPress={() => {
+        Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      style={({ pressed }) => [
         styles.card,
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
           width: compact ? 250 : '100%',
+          opacity: pressed && Platform.OS === 'ios' ? 0.92 : 1,
         },
       ]}
     >
@@ -136,15 +141,25 @@ export const CourseCard: React.FC<Props> = ({ course, onPress, compact = false }
           )}
         </View>
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     overflow: 'hidden',
+    ...Platform.select({
+      android: { elevation: 3 },
+      ios: {
+        shadowColor: '#0f172a',
+        shadowOpacity: 0.08,
+        shadowOffset: { width: 0, height: 4 },
+        shadowRadius: 10,
+      },
+      default: {},
+    }),
   },
   thumbWrap: {
     width: '100%',
