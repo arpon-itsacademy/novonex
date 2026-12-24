@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Course;
 use App\Models\CourseBundle;
+use App\Models\CourseSection;
 use App\Models\Exam;
+use App\Models\Lesson;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -181,6 +183,52 @@ class CustomRoleGranularPermissionsTest extends TestCase
         $this->putJson('/api/admin/website-settings', ['site_name' => 'Nope'])->assertStatus(403);
         $this->getJson('/api/admin/payments/shurjopay')->assertStatus(403);
         $this->getJson('/api/announcements/options')->assertStatus(403);
+    }
+
+    public function test_custom_role_with_any_course_permission_can_preview_course_and_play_videos(): void
+    {
+        $section = CourseSection::create([
+            'course_id' => $this->course->id,
+            'title' => 'Module 1',
+            'sort_order' => 1,
+        ]);
+
+        $lesson = Lesson::create([
+            'course_id' => $this->course->id,
+            'section_id' => $section->id,
+            'title' => 'Protected Video Lesson',
+            'slug' => 'protected-video-lesson',
+            'video_provider' => 'vdocipher',
+            'video_url' => '<iframe src="https://player.vdocipher.com/v2/?otp=test&playbackInfo=test"></iframe>',
+            'is_preview' => false,
+            'sort_order' => 1,
+        ]);
+
+        // Custom role with ANY course management permission (e.g. courses.view) can preview & watch video
+        $courseStaff = $this->makeStaffWithPermissions(['courses.view'], 'course-previewer');
+        Sanctum::actingAs($courseStaff);
+
+        $this->getJson("/api/learning/{$this->course->id}/first-lesson")
+            ->assertStatus(200)
+            ->assertJsonPath('lesson_id', $lesson->id);
+
+        $this->getJson("/api/learning/{$this->course->id}/lessons/{$lesson->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('lesson.id', $lesson->id);
+
+        $this->getJson("/api/learning/lessons/{$lesson->id}/vdocipher-otp")
+            ->assertStatus(200);
+
+        $this->postJson("/api/learning/lessons/{$lesson->id}/progress")
+            ->assertStatus(200);
+
+        // Custom role WITHOUT course management permission (e.g. users.view only) is still blocked (403)
+        $nonCourseStaff = $this->makeStaffWithPermissions(['users.view'], 'users-only-staff');
+        Sanctum::actingAs($nonCourseStaff);
+
+        $this->getJson("/api/learning/{$this->course->id}/first-lesson")->assertStatus(403);
+        $this->getJson("/api/learning/{$this->course->id}/lessons/{$lesson->id}")->assertStatus(403);
+        $this->getJson("/api/learning/lessons/{$lesson->id}/vdocipher-otp")->assertStatus(403);
     }
 
     public function test_teacher_retains_exam_and_announcement_access_while_admin_passes_all(): void

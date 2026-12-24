@@ -20,7 +20,7 @@ class LessonAttachmentController extends Controller
     public function upload(Request $request, Lesson $lesson): JsonResponse
     {
         $user = auth()->user();
-        if (! $user->isAdmin() && ! $lesson->course->isAssignedTeacher($user->id)) {
+        if (! $user->isAdmin() && ! $user->hasPermission('courses.edit') && ! $lesson->course->isAssignedTeacher($user->id)) {
             abort(403, 'You do not have permission to upload materials to this lesson.');
         }
 
@@ -61,7 +61,7 @@ class LessonAttachmentController extends Controller
     public function storeLink(Request $request, Lesson $lesson): JsonResponse
     {
         $user = auth()->user();
-        if (! $user->isAdmin() && ! $lesson->course->isAssignedTeacher($user->id)) {
+        if (! $user->isAdmin() && ! $user->hasPermission('courses.edit') && ! $lesson->course->isAssignedTeacher($user->id)) {
             abort(403, 'You do not have permission to attach materials to this lesson.');
         }
 
@@ -102,7 +102,7 @@ class LessonAttachmentController extends Controller
     {
         $user = auth()->user();
         $course = $attachment->lesson->course;
-        if (! $user->isAdmin() && ! $course->isAssignedTeacher($user->id)) {
+        if (! $user->isAdmin() && ! $user->hasPermission('courses.edit') && ! $course->isAssignedTeacher($user->id)) {
             abort(403, 'You do not have permission to delete this material.');
         }
 
@@ -144,7 +144,7 @@ class LessonAttachmentController extends Controller
         // Verify authorization
         $canAccess = false;
         if ($user) {
-            if ($user->isAdmin()) {
+            if ($user->isAdmin() || $user->canPreviewCourses()) {
                 $canAccess = true;
             } elseif ($user->isTeacher() && $course->isAssignedTeacher($user->id)) {
                 $canAccess = true;

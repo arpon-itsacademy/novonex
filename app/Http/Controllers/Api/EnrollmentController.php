@@ -134,7 +134,7 @@ class EnrollmentController extends Controller
 
         $canAccess = false;
         if ($user) {
-            if ($user->isAdmin()) {
+            if ($user->isAdmin() || $user->canPreviewCourses()) {
                 $canAccess = true;
             } elseif ($user->isTeacher() && $course->isAssignedTeacher($user->id)) {
                 $canAccess = true;
@@ -143,7 +143,7 @@ class EnrollmentController extends Controller
             }
         }
 
-        $canManageBuilder = $user && ($user->isAdmin() || ($user->isTeacher() && $course->isAssignedTeacher($user->id)));
+        $canManageBuilder = $user && ($user->isAdmin() || $user->hasPermission('courses.edit') || ($user->isTeacher() && $course->isAssignedTeacher($user->id)));
         $isEnrolled = $user ? $user->isEnrolledIn($course->id) : false;
 
         if (!$canAccess) {
@@ -240,7 +240,7 @@ class EnrollmentController extends Controller
         // Authorization check
         $canAccess = false;
         if ($user) {
-            if ($user->isAdmin()) {
+            if ($user->isAdmin() || $user->canPreviewCourses()) {
                 $canAccess = true;
             } elseif ($user->isTeacher() && $course->isAssignedTeacher($user->id)) {
                 $canAccess = true;
@@ -288,7 +288,7 @@ class EnrollmentController extends Controller
             ->pluck('lesson_id')
             ->toArray();
 
-        $canManageBuilder = $user && ($user->isAdmin() || ($user->isTeacher() && $course->isAssignedTeacher($user->id)));
+        $canManageBuilder = $user && ($user->isAdmin() || $user->hasPermission('courses.edit') || ($user->isTeacher() && $course->isAssignedTeacher($user->id)));
 
         return response()->json([
             'lesson' => $lesson->load(['attachments', 'section']),
@@ -306,6 +306,7 @@ class EnrollmentController extends Controller
         $course = $lesson->course;
 
         $canAccess = $user->isAdmin()
+            || $user->canPreviewCourses()
             || ($course && $user->isTeacher() && $course->isAssignedTeacher($user->id))
             || $user->isEnrolledIn($lesson->course_id);
 

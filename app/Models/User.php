@@ -216,6 +216,26 @@ class User extends Authenticatable
         return false;
     }
 
+    /**
+     * Check whether the user has any Course Management permission allowing "Preview as Student"
+     * (watching course lessons/videos and viewing course materials without needing enrollment).
+     */
+    public function canPreviewCourses(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->hasAnyPermission([
+            'courses.view',
+            'courses.create',
+            'courses.edit',
+            'courses.delete',
+            'courses.categories',
+            'courses.enroll',
+        ]);
+    }
+
     public static function normalizePhone(?string $phone): ?string
     {
         if (blank($phone)) {

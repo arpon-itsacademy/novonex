@@ -123,7 +123,7 @@ class VdoCipherController extends Controller
     public function getUploadCredentials(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user || (!$user->isAdmin() && !$user->isTeacher())) {
+        if (!$user || (!$user->isAdmin() && !$user->isTeacher() && !$user->hasAnyPermission(['courses.create', 'courses.edit']))) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
@@ -194,7 +194,7 @@ class VdoCipherController extends Controller
     public function uploadProxy(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user || (!$user->isAdmin() && !$user->isTeacher())) {
+        if (!$user || (!$user->isAdmin() && !$user->isTeacher() && !$user->hasAnyPermission(['courses.create', 'courses.edit']))) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
@@ -303,9 +303,9 @@ class VdoCipherController extends Controller
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        // Authorize access: must be admin, assigned course instructor, lesson is preview, or enrolled student
+        // Authorize access: must be admin, course management staff, assigned course instructor, lesson is preview, or enrolled student
         $isAuthorized = false;
-        if ($user->isAdmin()) {
+        if ($user->isAdmin() || $user->canPreviewCourses()) {
             $isAuthorized = true;
         } elseif ($user->isTeacher() && $lesson->course && $lesson->course->isAssignedTeacher($user->id)) {
             $isAuthorized = true;
