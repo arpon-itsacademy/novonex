@@ -18,13 +18,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AdminTeacherEarningsController extends Controller
 {
     /**
-     * List all searchable Courses, Bundles, and Legacy WooCommerce Products with revenue & sales counts.
+     * List all searchable Courses (automatically combined with matching old-site WooCommerce orders),
+     * Bundles, and unmatched Legacy WooCommerce Products with revenue & sales counts.
      */
     public function targets(Request $request): JsonResponse
     {
         $search = strtolower(trim((string) $request->input('search', '')));
 
-        // 1. Pre-aggregate live course revenue & units proportionally using OrderRevenueAllocator
+        // 1. Pre-aggregate live course & bundle revenue proportionally using OrderRevenueAllocator
         $courseStats = [];
         $bundleStats = [];
 
@@ -62,17 +63,102 @@ class AdminTeacherEarningsController extends Controller
             }
         }
 
-        // 2. Live Courses (including soft-deleted courses that have historical sales)
+        // 2. Pre-aggregate legacy WooCommerce products keyed by normalized course title
+        $legacyByNormKey = [];
+        $legacyRawAgg = [];
+
+        try {
+            LegacyWooOrder::ensureTableExists();
+            if (Schema::hasTable('legacy_woo_orders')) {
+                foreach (LegacyWooOrder::paid()->get(['source_site', 'items', 'total']) as $lo) {
+                    $items = is_array($lo->items) ? $lo->items : [];
+                    if (count($items) === 0) {
+                        continue;
+                    }
+                    $rawTotals = array_map(fn ($it) => max(0.0, (float) ($it['total'] ?? 0)), $items);
+                    $rawSubs = array_map(fn ($it) => max(0.0, (float) ($it['subtotal'] ?? 0)), $items);
+                    $sumRaw = round(array_sum($rawTotals), 2);
+                    $orderTotal = round(max(0.0, (float) $lo->total), 2);
+
+                    $allocated = abs($sumRaw - $orderTotal) > 0.01
+                        ? OrderRevenueAllocator::distributeProportional($orderTotal, $sumRaw > 0 ? $rawTotals : $rawSubs)
+                        : $rawTotals;
+
+                    foreach ($items as $idx => $it) {
+                        $name = trim((string) ($it['name'] ?? ''));
+                        if ($name === '') {
+                            continue;
+                        }
+                        $qty = max(1, (int) ($it['quantity'] ?? 1));
+                        $net = (float) $allocated[$idx];
+                        $normKey = LegacyWooOrder::normalizeCourseKey($name);
+
+                        if (! isset($legacyByNormKey[$normKey])) {
+                            $legacyByNormKey[$normKey] = [
+                                'units_sold' => 0,
+                                'net_revenue' => 0.0,
+                                'sources' => [],
+                            ];
+                        }
+                        $legacyByNormKey[$normKey]['units_sold'] += $qty;
+                        $legacyByNormKey[$normKey]['net_revenue'] = round($legacyByNormKey[$normKey]['net_revenue'] + $net, 2);
+                        $legacyByNormKey[$normKey]['sources'][$lo->source_site ?: 'old-site'] = true;
+
+                        if (! isset($legacyRawAgg[$normKey])) {
+                            $legacyRawAgg[$normKey] = [
+                                'key' => 'legacy_product:' . $name,
+                                'type' => 'legacy_product',
+                                'id' => $name,
+                                'product_name' => $name,
+                                'title' => $name,
+                                'price' => round((float) ($it['subtotal'] ?? $it['total'] ?? 0), 2),
+                                'regular_price' => round((float) ($it['subtotal'] ?? $it['total'] ?? 0), 2),
+                                'status' => 'legacy',
+                                'instructors' => [],
+                                'units_sold' => 0,
+                                'live_units_sold' => 0,
+                                'legacy_units_sold' => 0,
+                                'net_revenue' => 0.0,
+                                'live_net_revenue' => 0.0,
+                                'legacy_net_revenue' => 0.0,
+                                'has_legacy_orders' => true,
+                                'source' => $lo->source_site ?: 'novonex.tech',
+                            ];
+                        }
+                        $legacyRawAgg[$normKey]['units_sold'] += $qty;
+                        $legacyRawAgg[$normKey]['legacy_units_sold'] += $qty;
+                        $legacyRawAgg[$normKey]['net_revenue'] = round($legacyRawAgg[$normKey]['net_revenue'] + $net, 2);
+                        $legacyRawAgg[$normKey]['legacy_net_revenue'] = round($legacyRawAgg[$normKey]['legacy_net_revenue'] + $net, 2);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Non-blocking
+        }
+
+        // 3. Live Courses (merged with matching legacy WooCommerce product stats)
         $courses = Course::withTrashed()
             ->with(['instructors:id,name', 'instructor:id,name'])
             ->orderBy('title')
             ->get(['id', 'title', 'slug', 'price', 'sale_price', 'status', 'instructor_id', 'deleted_at']);
 
+        $matchedNormKeys = [];
         $courseTargets = [];
+
         foreach ($courses as $c) {
-            $stat = $courseStats[(int) $c->id] ?? ['units_sold' => 0, 'net_revenue' => 0.0];
-            // Skip deleted courses that never had any sales
-            if ($c->trashed() && $stat['units_sold'] === 0) {
+            $liveStat = $courseStats[(int) $c->id] ?? ['units_sold' => 0, 'net_revenue' => 0.0];
+            $normKey = LegacyWooOrder::normalizeCourseKey($c->title);
+            $legacyStat = $legacyByNormKey[$normKey] ?? ['units_sold' => 0, 'net_revenue' => 0.0, 'sources' => []];
+
+            if ($legacyStat['units_sold'] > 0) {
+                $matchedNormKeys[$normKey] = true;
+            }
+
+            $combinedUnits = $liveStat['units_sold'] + $legacyStat['units_sold'];
+            $combinedNet = round($liveStat['net_revenue'] + $legacyStat['net_revenue'], 2);
+
+            // Skip deleted courses that never had any live or legacy sales
+            if ($c->trashed() && $combinedUnits === 0) {
                 continue;
             }
 
@@ -80,6 +166,10 @@ class AdminTeacherEarningsController extends Controller
             if ($c->instructor && ! in_array($c->instructor->name, $instructorNames, true)) {
                 array_unshift($instructorNames, $c->instructor->name);
             }
+
+            $sourceLabel = $legacyStat['units_sold'] > 0
+                ? 'nexcourses.com + ' . implode(', ', array_keys($legacyStat['sources']))
+                : 'nexcourses.com';
 
             $courseTargets[] = [
                 'key' => 'course:' . $c->id,
@@ -90,13 +180,18 @@ class AdminTeacherEarningsController extends Controller
                 'regular_price' => round((float) ($c->price ?? 0), 2),
                 'status' => $c->trashed() ? 'archived' : $c->status,
                 'instructors' => $instructorNames,
-                'units_sold' => $stat['units_sold'],
-                'net_revenue' => $stat['net_revenue'],
-                'source' => 'nexcourses.com',
+                'units_sold' => $combinedUnits,
+                'live_units_sold' => $liveStat['units_sold'],
+                'legacy_units_sold' => $legacyStat['units_sold'],
+                'net_revenue' => $combinedNet,
+                'live_net_revenue' => $liveStat['net_revenue'],
+                'legacy_net_revenue' => $legacyStat['net_revenue'],
+                'has_legacy_orders' => $legacyStat['units_sold'] > 0,
+                'source' => $sourceLabel,
             ];
         }
 
-        // 3. Live Course Bundles
+        // 4. Live Course Bundles
         $bundleTargets = [];
         if (Schema::hasTable('course_bundles')) {
             $bundles = CourseBundle::with(['courses:id,title'])
@@ -117,65 +212,28 @@ class AdminTeacherEarningsController extends Controller
                     'courses_count' => $b->courses->count(),
                     'included_courses' => $b->courses->pluck('title')->values()->all(),
                     'units_sold' => $stat['units_sold'],
+                    'live_units_sold' => $stat['units_sold'],
+                    'legacy_units_sold' => 0,
                     'net_revenue' => $stat['net_revenue'],
+                    'live_net_revenue' => $stat['net_revenue'],
+                    'legacy_net_revenue' => 0.0,
+                    'has_legacy_orders' => false,
                     'source' => 'nexcourses.com',
                 ];
             }
         }
 
-        // 4. Legacy WooCommerce Products (beta.novonex.tech)
+        // 5. Remaining Legacy WooCommerce Products (that don't already have a matching Live Course)
         $legacyTargets = [];
-        try {
-            LegacyWooOrder::ensureTableExists();
-            if (Schema::hasTable('legacy_woo_orders')) {
-                $legacyAgg = [];
-                foreach (LegacyWooOrder::paid()->get(['items', 'total']) as $lo) {
-                    $items = is_array($lo->items) ? $lo->items : [];
-                    if (count($items) === 0) {
-                        continue;
-                    }
-                    $rawTotals = array_map(fn ($it) => max(0.0, (float) ($it['total'] ?? 0)), $items);
-                    $rawSubs = array_map(fn ($it) => max(0.0, (float) ($it['subtotal'] ?? 0)), $items);
-                    $sumRaw = round(array_sum($rawTotals), 2);
-                    $orderTotal = round(max(0.0, (float) $lo->total), 2);
-
-                    $allocated = abs($sumRaw - $orderTotal) > 0.01
-                        ? OrderRevenueAllocator::distributeProportional($orderTotal, $sumRaw > 0 ? $rawTotals : $rawSubs)
-                        : $rawTotals;
-
-                    foreach ($items as $idx => $it) {
-                        $name = trim((string) ($it['name'] ?? ''));
-                        if ($name === '') {
-                            continue;
-                        }
-                        if (! isset($legacyAgg[$name])) {
-                            $legacyAgg[$name] = [
-                                'key' => 'legacy_product:' . $name,
-                                'type' => 'legacy_product',
-                                'id' => $name,
-                                'product_name' => $name,
-                                'title' => $name,
-                                'price' => round((float) ($it['subtotal'] ?? $it['total'] ?? 0), 2),
-                                'regular_price' => round((float) ($it['subtotal'] ?? $it['total'] ?? 0), 2),
-                                'status' => 'legacy',
-                                'instructors' => [],
-                                'units_sold' => 0,
-                                'net_revenue' => 0.0,
-                                'source' => 'beta.novonex.tech',
-                            ];
-                        }
-                        $legacyAgg[$name]['units_sold'] += max(1, (int) ($it['quantity'] ?? 1));
-                        $legacyAgg[$name]['net_revenue'] = round($legacyAgg[$name]['net_revenue'] + $allocated[$idx], 2);
-                    }
-                }
-                usort($legacyAgg, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
-                $legacyTargets = array_values($legacyAgg);
+        foreach ($legacyRawAgg as $normKey => $item) {
+            if (isset($matchedNormKeys[$normKey])) {
+                continue;
             }
-        } catch (\Throwable $e) {
-            // Non-blocking
+            $legacyTargets[] = $item;
         }
+        usort($legacyTargets, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
 
-        // Sort live courses & bundles by revenue desc then title
+        // Sort live courses & bundles by combined net revenue desc then title
         usort($courseTargets, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
         usort($bundleTargets, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
 
@@ -243,7 +301,7 @@ class AdminTeacherEarningsController extends Controller
             fputcsv($out, ['TEACHERS EARNINGS & PAYOUT REPORT']);
             fputcsv($out, ['Target Name', $this->sanitizeCsvCell($target['title'])]);
             fputcsv($out, ['Target Type', strtoupper($target['type'])]);
-            fputcsv($out, ['Source Website', $target['source']]);
+            fputcsv($out, ['Data Source Mode', strtoupper($summary['source'] ?? 'combined')]);
             fputcsv($out, ['Assigned Instructor(s)', ! empty($target['instructors']) ? implode(', ', $target['instructors']) : 'N/A']);
             fputcsv($out, ['Date Range', ($summary['from_date'] || $summary['to_date']) ? (($summary['from_date'] ?: 'Start') . ' to ' . ($summary['to_date'] ?: 'Today')) : 'All Time']);
             fputcsv($out, ['Generated At', Carbon::now('Asia/Dhaka')->format('Y-m-d h:i A') . ' (Asia/Dhaka)']);
@@ -251,10 +309,12 @@ class AdminTeacherEarningsController extends Controller
 
             fputcsv($out, ['FINANCIAL SUMMARY', 'VALUE']);
             fputcsv($out, ['Total Students / Orders', $summary['total_orders'] . " (Paid: {$summary['paid_orders_count']}, Free: {$summary['free_orders_count']})"]);
+            fputcsv($out, ['Live Site Orders / Net (nexcourses.com)', "{$summary['live_orders_count']} orders / BDT " . number_format((float) $summary['live_net_revenue'], 2, '.', '')]);
+            fputcsv($out, ['Old Site WooCommerce Orders / Net', "{$summary['legacy_orders_count']} orders / BDT " . number_format((float) $summary['legacy_net_revenue'], 2, '.', '')]);
             fputcsv($out, ['Total Gross Sales (BDT)', number_format((float) $summary['total_gross_sales'], 2, '.', '')]);
             fputcsv($out, ['Total Discounts & Points (BDT)', number_format((float) $summary['total_discount'], 2, '.', '')]);
             fputcsv($out, ['Total Net Revenue Earned (BDT)', number_format((float) $summary['total_net_revenue'], 2, '.', '')]);
-            fputcsv($out, ["Instructor Share Percentage (%)", number_format((float) $pct, 2, '.', '') . '%']);
+            fputcsv($out, ['Instructor Share Percentage (%)', number_format((float) $pct, 2, '.', '') . '%']);
             fputcsv($out, ["Instructor Payable Amount ({$pct}%) (BDT)", number_format((float) $summary['instructor_payable'], 2, '.', '')]);
             fputcsv($out, ["My / Platform Net Earning ({$platformPct}%) (BDT)", number_format((float) $summary['platform_earning'], 2, '.', '')]);
             fputcsv($out, []);
@@ -262,6 +322,7 @@ class AdminTeacherEarningsController extends Controller
             // Student List Table Header
             fputcsv($out, [
                 'SL',
+                'Source Website',
                 'Order Number',
                 'Purchase Date',
                 'Student Name',
@@ -295,6 +356,7 @@ class AdminTeacherEarningsController extends Controller
 
                 fputcsv($out, [
                     $idx + 1,
+                    $row['source_site'] ?? 'nexcourses.com',
                     $row['order_number'],
                     $row['purchased_at'] ?: '',
                     $this->sanitizeCsvCell($row['student_name']),
@@ -316,6 +378,7 @@ class AdminTeacherEarningsController extends Controller
 
             // Grand Total Row
             fputcsv($out, [
+                '',
                 '',
                 'TOTAL',
                 '',
@@ -343,6 +406,7 @@ class AdminTeacherEarningsController extends Controller
 
     /**
      * Build the full earnings report array for a course, bundle, or legacy WooCommerce product.
+     * For live courses, automatically merges matching old-site WooCommerce orders unless source=live.
      *
      * @return array<string, mixed>
      */
@@ -351,6 +415,11 @@ class AdminTeacherEarningsController extends Controller
         $type = strtolower(trim((string) $request->input('type', 'course')));
         if (! in_array($type, ['course', 'bundle', 'legacy_product'], true)) {
             return ['error' => 'Invalid target type. Must be course, bundle, or legacy_product.', 'status' => 422];
+        }
+
+        $source = strtolower(trim((string) $request->input('source', 'combined')));
+        if (! in_array($source, ['combined', 'live', 'legacy'], true)) {
+            $source = 'combined';
         }
 
         $percentage = round(min(100.0, max(0.0, (float) $request->input('percentage', 0))), 2);
@@ -399,77 +468,97 @@ class AdminTeacherEarningsController extends Controller
                 'source' => 'nexcourses.com',
             ];
 
-            $ordersQuery = Order::paid()
-                ->where(function ($q) use ($courseId) {
-                    $q->where('course_id', $courseId)
-                        ->orWhereHas('items', fn ($iq) => $iq->where('course_id', $courseId));
-                })
-                ->with([
-                    'user:id,name,phone,email',
-                    'latestPayment',
-                    'items:id,order_id,course_id,price',
-                    'bundle:id,title',
-                ])
-                ->orderByDesc('created_at')
-                ->orderByDesc('id');
+            // 1. Live orders from nexcourses.com
+            if ($source === 'combined' || $source === 'live') {
+                $ordersQuery = Order::paid()
+                    ->where(function ($q) use ($courseId) {
+                        $q->where('course_id', $courseId)
+                            ->orWhereHas('items', fn ($iq) => $iq->where('course_id', $courseId));
+                    })
+                    ->with([
+                        'user:id,name,phone,email',
+                        'latestPayment',
+                        'items:id,order_id,course_id,price',
+                        'bundle:id,title',
+                    ])
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id');
 
-            if ($fromCarbon) {
-                $ordersQuery->where('created_at', '>=', $fromCarbon);
-            }
-            if ($toCarbon) {
-                $ordersQuery->where('created_at', '<=', $toCarbon);
-            }
+                if ($fromCarbon) {
+                    $ordersQuery->where('created_at', '>=', $fromCarbon);
+                }
+                if ($toCarbon) {
+                    $ordersQuery->where('created_at', '<=', $toCarbon);
+                }
 
-            foreach ($ordersQuery->get() as $order) {
-                $alloc = OrderRevenueAllocator::allocate($order);
-                $matched = null;
-                foreach ($alloc['items'] as $ai) {
-                    if ($ai['course_id'] === $courseId) {
-                        $matched = $ai;
-                        break;
+                foreach ($ordersQuery->get() as $order) {
+                    $alloc = OrderRevenueAllocator::allocate($order);
+                    $matched = null;
+                    foreach ($alloc['items'] as $ai) {
+                        if ($ai['course_id'] === $courseId) {
+                            $matched = $ai;
+                            break;
+                        }
                     }
-                }
-                if (! $matched) {
-                    continue;
-                }
+                    if (! $matched) {
+                        continue;
+                    }
 
-                $netAmount = (float) $matched['net_share'];
-                if ($paidOnly && $netAmount <= 0) {
-                    continue;
+                    $netAmount = (float) $matched['net_share'];
+                    if ($paidOnly && $netAmount <= 0) {
+                        continue;
+                    }
+
+                    $itemCount = count($alloc['items']);
+                    if (! empty($order->bundle_id)) {
+                        $purchaseType = 'Bundle' . ($order->bundle ? " ({$order->bundle->title})" : '');
+                    } elseif ($itemCount > 1) {
+                        $purchaseType = "Multi-Course Cart ({$itemCount} courses)";
+                    } else {
+                        $purchaseType = 'Single Course';
+                    }
+
+                    $instructorEarning = round($netAmount * ($percentage / 100), 2);
+                    $platformEarning = round($netAmount - $instructorEarning, 2);
+
+                    $studentRows[] = [
+                        'order_id' => (int) $order->id,
+                        'source_site' => 'nexcourses.com',
+                        'is_legacy' => false,
+                        'order_number' => $order->order_number,
+                        'purchased_at' => $order->created_at ? Carbon::parse($order->created_at, $tz)->format('Y-m-d H:i') : null,
+                        'sort_ts' => $order->created_at ? Carbon::parse($order->created_at, $tz)->timestamp : 0,
+                        'student_name' => $order->user?->name ?? 'Unknown Student',
+                        'student_phone' => $order->user?->phone ?? '',
+                        'student_email' => $order->user?->email ?? '',
+                        'purchase_type' => $purchaseType,
+                        'order_total_paid' => round((float) $order->final_amount, 2),
+                        'ratio_percent' => (float) $matched['ratio_percent'],
+                        'gross_amount' => (float) $matched['gross_share'],
+                        'discount_amount' => (float) $matched['discount_share'],
+                        'net_amount' => $netAmount,
+                        'instructor_earning' => $instructorEarning,
+                        'platform_earning' => $platformEarning,
+                        'payment_method' => str_replace('manual_', '', (string) $order->payment_method),
+                        'transaction_ref' => $order->latestPayment?->transaction_ref ?? '',
+                        'discount_details' => $this->formatOrderDiscountDetails($order),
+                    ];
                 }
-
-                $itemCount = count($alloc['items']);
-                if (! empty($order->bundle_id)) {
-                    $purchaseType = 'Bundle' . ($order->bundle ? " ({$order->bundle->title})" : '');
-                } elseif ($itemCount > 1) {
-                    $purchaseType = "Multi-Course Cart ({$itemCount} courses)";
-                } else {
-                    $purchaseType = 'Single Course';
-                }
-
-                $instructorEarning = round($netAmount * ($percentage / 100), 2);
-                $platformEarning = round($netAmount - $instructorEarning, 2);
-
-                $studentRows[] = [
-                    'order_id' => (int) $order->id,
-                    'order_number' => $order->order_number,
-                    'purchased_at' => $order->created_at ? Carbon::parse($order->created_at, $tz)->format('Y-m-d H:i') : null,
-                    'student_name' => $order->user?->name ?? 'Unknown Student',
-                    'student_phone' => $order->user?->phone ?? '',
-                    'student_email' => $order->user?->email ?? '',
-                    'purchase_type' => $purchaseType,
-                    'order_total_paid' => round((float) $order->final_amount, 2),
-                    'ratio_percent' => (float) $matched['ratio_percent'],
-                    'gross_amount' => (float) $matched['gross_share'],
-                    'discount_amount' => (float) $matched['discount_share'],
-                    'net_amount' => $netAmount,
-                    'instructor_earning' => $instructorEarning,
-                    'platform_earning' => $platformEarning,
-                    'payment_method' => str_replace('manual_', '', (string) $order->payment_method),
-                    'transaction_ref' => $order->latestPayment?->transaction_ref ?? '',
-                    'discount_details' => $this->formatOrderDiscountDetails($order),
-                ];
             }
+
+            // 2. Matching Old Site WooCommerce orders (novonex.tech & beta.novonex.tech)
+            if ($source === 'combined' || $source === 'legacy') {
+                $targetNormKey = LegacyWooOrder::normalizeCourseKey($course->title);
+                $legacyRows = $this->collectLegacyRowsByNormalizedKey($targetNormKey, $percentage, $paidOnly, $fromCarbon, $toCarbon, $tz);
+                if (count($legacyRows) > 0) {
+                    $legacySites = array_values(array_unique(array_map(fn ($r) => $r['source_site'], $legacyRows)));
+                    $targetInfo['source'] = 'nexcourses.com + ' . implode(', ', $legacySites);
+                    $studentRows = array_merge($studentRows, $legacyRows);
+                }
+            }
+
+            // Sort merged student list newest-first
+            usort($studentRows, fn ($a, $b) => ($b['sort_ts'] ?? 0) <=> ($a['sort_ts'] ?? 0) ?: strcmp((string) $b['order_number'], (string) $a['order_number']));
         } elseif ($type === 'bundle') {
             $bundleId = (int) $request->input('id', 0);
             $bundle = CourseBundle::with('courses:id,title')->find($bundleId);
@@ -519,6 +608,8 @@ class AdminTeacherEarningsController extends Controller
 
                 $studentRows[] = [
                     'order_id' => (int) $order->id,
+                    'source_site' => 'nexcourses.com',
+                    'is_legacy' => false,
                     'order_number' => $order->order_number,
                     'purchased_at' => $order->created_at ? Carbon::parse($order->created_at, $tz)->format('Y-m-d H:i') : null,
                     'student_name' => $order->user?->name ?? 'Unknown Student',
@@ -538,11 +629,23 @@ class AdminTeacherEarningsController extends Controller
                 ];
             }
         } else {
-            // legacy_product from beta.novonex.tech
+            // Standalone legacy_product (from novonex.tech / beta.novonex.tech)
             LegacyWooOrder::ensureTableExists();
             $productName = trim((string) ($request->input('product_name') ?? $request->input('id') ?? ''));
             if ($productName === '') {
                 return ['error' => 'Product name is required.', 'status' => 422];
+            }
+
+            $normKey = LegacyWooOrder::normalizeCourseKey($productName);
+            $studentRows = $this->collectLegacyRowsByNormalizedKey($normKey, $percentage, $paidOnly, $fromCarbon, $toCarbon, $tz);
+
+            $sources = array_values(array_unique(array_map(fn ($r) => $r['source_site'], $studentRows)));
+            $samplePrice = 0.0;
+            foreach ($studentRows as $r) {
+                if ($r['gross_amount'] > 0) {
+                    $samplePrice = $r['gross_amount'];
+                    break;
+                }
             }
 
             $targetInfo = [
@@ -550,107 +653,44 @@ class AdminTeacherEarningsController extends Controller
                 'id' => $productName,
                 'product_name' => $productName,
                 'title' => $productName,
-                'price' => 0.0,
-                'regular_price' => 0.0,
+                'price' => $samplePrice,
+                'regular_price' => $samplePrice,
                 'instructors' => [],
-                'source' => 'beta.novonex.tech',
+                'source' => count($sources) > 0 ? implode(', ', $sources) : 'novonex.tech',
             ];
-
-            $legacyQuery = LegacyWooOrder::paid()
-                ->where('items_summary', 'like', '%' . $productName . '%')
-                ->orderByDesc('ordered_at')
-                ->orderByDesc('wc_order_id');
-
-            if ($fromCarbon) {
-                $legacyQuery->where('ordered_at', '>=', $fromCarbon);
-            }
-            if ($toCarbon) {
-                $legacyQuery->where('ordered_at', '<=', $toCarbon);
-            }
-
-            foreach ($legacyQuery->get() as $lo) {
-                $items = is_array($lo->items) ? $lo->items : [];
-                if (count($items) === 0) {
-                    continue;
-                }
-
-                $rawTotals = array_map(fn ($it) => max(0.0, (float) ($it['total'] ?? 0)), $items);
-                $rawSubs = array_map(fn ($it) => max(0.0, (float) ($it['subtotal'] ?? 0)), $items);
-                $sumRaw = round(array_sum($rawTotals), 2);
-                $orderTotal = round(max(0.0, (float) $lo->total), 2);
-                $weightBase = $sumRaw > 0 ? $rawTotals : $rawSubs;
-                $weightSum = array_sum($weightBase);
-
-                $allocated = abs($sumRaw - $orderTotal) > 0.01
-                    ? OrderRevenueAllocator::distributeProportional($orderTotal, $weightBase)
-                    : $rawTotals;
-
-                foreach ($items as $idx => $it) {
-                    $name = trim((string) ($it['name'] ?? ''));
-                    if ($name !== $productName) {
-                        continue;
-                    }
-
-                    $netAmount = round((float) $allocated[$idx], 2);
-                    if ($paidOnly && $netAmount <= 0) {
-                        continue;
-                    }
-
-                    $grossAmount = round(max($netAmount, (float) $rawSubs[$idx]), 2);
-                    $discountAmount = round(max(0.0, $grossAmount - $netAmount), 2);
-                    $ratio = $weightSum > 0
-                        ? round(($weightBase[$idx] / $weightSum) * 100, 2)
-                        : round(100 / count($items), 2);
-
-                    if ($targetInfo['price'] <= 0 && $grossAmount > 0) {
-                        $targetInfo['price'] = $grossAmount;
-                        $targetInfo['regular_price'] = $grossAmount;
-                    }
-
-                    $instructorEarning = round($netAmount * ($percentage / 100), 2);
-                    $platformEarning = round($netAmount - $instructorEarning, 2);
-
-                    $studentRows[] = [
-                        'order_id' => (int) $lo->id,
-                        'order_number' => $lo->order_number,
-                        'purchased_at' => $lo->ordered_at ? Carbon::parse($lo->ordered_at, $tz)->format('Y-m-d H:i') : null,
-                        'student_name' => $lo->customer_name ?: 'Customer',
-                        'student_phone' => $lo->customer_phone ?: '',
-                        'student_email' => $lo->customer_email ?: '',
-                        'purchase_type' => count($items) > 1 ? 'Old Site Multi-Item (' . count($items) . ' items)' : 'Old Site WooCommerce',
-                        'order_total_paid' => $orderTotal,
-                        'ratio_percent' => $ratio,
-                        'gross_amount' => $grossAmount,
-                        'discount_amount' => $discountAmount,
-                        'net_amount' => $netAmount,
-                        'instructor_earning' => $instructorEarning,
-                        'platform_earning' => $platformEarning,
-                        'payment_method' => (string) ($lo->payment_method ?: 'free'),
-                        'transaction_ref' => (string) ($lo->transaction_id ?: ''),
-                        'discount_details' => $lo->coupon_codes ? "Coupon: {$lo->coupon_codes}" : '',
-                    ];
-                }
-            }
         }
 
-        // Totals
+        // Totals (including Live vs Old Site split)
         $totalOrders = count($studentRows);
         $paidOrdersCount = 0;
         $freeOrdersCount = 0;
+        $liveOrdersCount = 0;
+        $liveNetRevenue = 0.0;
+        $legacyOrdersCount = 0;
+        $legacyNetRevenue = 0.0;
         $totalGross = 0.0;
         $totalDiscount = 0.0;
         $totalNet = 0.0;
 
-        foreach ($studentRows as $r) {
+        foreach ($studentRows as &$r) {
+            unset($r['sort_ts']);
             if ($r['net_amount'] > 0) {
                 $paidOrdersCount++;
             } else {
                 $freeOrdersCount++;
             }
+            if (! empty($r['is_legacy'])) {
+                $legacyOrdersCount++;
+                $legacyNetRevenue = round($legacyNetRevenue + $r['net_amount'], 2);
+            } else {
+                $liveOrdersCount++;
+                $liveNetRevenue = round($liveNetRevenue + $r['net_amount'], 2);
+            }
             $totalGross = round($totalGross + $r['gross_amount'], 2);
             $totalDiscount = round($totalDiscount + $r['discount_amount'], 2);
             $totalNet = round($totalNet + $r['net_amount'], 2);
         }
+        unset($r);
 
         $instructorPayable = round($totalNet * ($percentage / 100), 2);
         $platformEarning = round($totalNet - $instructorPayable, 2);
@@ -658,9 +698,14 @@ class AdminTeacherEarningsController extends Controller
         return [
             'target' => $targetInfo,
             'summary' => [
+                'source' => $source,
                 'total_orders' => $totalOrders,
                 'paid_orders_count' => $paidOrdersCount,
                 'free_orders_count' => $freeOrdersCount,
+                'live_orders_count' => $liveOrdersCount,
+                'live_net_revenue' => $liveNetRevenue,
+                'legacy_orders_count' => $legacyOrdersCount,
+                'legacy_net_revenue' => $legacyNetRevenue,
                 'total_gross_sales' => $totalGross,
                 'total_discount' => $totalDiscount,
                 'total_net_revenue' => $totalNet,
@@ -674,6 +719,119 @@ class AdminTeacherEarningsController extends Controller
             ],
             'students' => $studentRows,
         ];
+    }
+
+    /**
+     * Collect all paid legacy WooCommerce order line items matching a normalized course key.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function collectLegacyRowsByNormalizedKey(
+        string $targetNormKey,
+        float $percentage,
+        bool $paidOnly,
+        ?Carbon $fromCarbon,
+        ?Carbon $toCarbon,
+        string $tz
+    ): array {
+        if ($targetNormKey === '') {
+            return [];
+        }
+
+        try {
+            LegacyWooOrder::ensureTableExists();
+            if (! Schema::hasTable('legacy_woo_orders')) {
+                return [];
+            }
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        $query = LegacyWooOrder::paid()
+            ->orderByDesc('ordered_at')
+            ->orderByDesc('wc_order_id');
+
+        if ($fromCarbon) {
+            $query->where('ordered_at', '>=', $fromCarbon);
+        }
+        if ($toCarbon) {
+            $query->where('ordered_at', '<=', $toCarbon);
+        }
+
+        // Fast SQL pre-filter using longest distinctive token (e.g. course code "5265" or main word)
+        preg_match('/nex-?(\d+)/i', $targetNormKey, $codeMatch);
+        if (! empty($codeMatch[1])) {
+            $query->where('items_summary', 'like', '%' . $codeMatch[1] . '%');
+        }
+
+        $rows = [];
+        foreach ($query->get() as $lo) {
+            $items = is_array($lo->items) ? $lo->items : [];
+            if (count($items) === 0) {
+                continue;
+            }
+
+            $rawTotals = array_map(fn ($it) => max(0.0, (float) ($it['total'] ?? 0)), $items);
+            $rawSubs = array_map(fn ($it) => max(0.0, (float) ($it['subtotal'] ?? 0)), $items);
+            $sumRaw = round(array_sum($rawTotals), 2);
+            $orderTotal = round(max(0.0, (float) $lo->total), 2);
+            $weightBase = $sumRaw > 0 ? $rawTotals : $rawSubs;
+            $weightSum = array_sum($weightBase);
+
+            $allocated = abs($sumRaw - $orderTotal) > 0.01
+                ? OrderRevenueAllocator::distributeProportional($orderTotal, $weightBase)
+                : $rawTotals;
+
+            foreach ($items as $idx => $it) {
+                $name = trim((string) ($it['name'] ?? ''));
+                if ($name === '' || LegacyWooOrder::normalizeCourseKey($name) !== $targetNormKey) {
+                    continue;
+                }
+
+                $netAmount = round((float) $allocated[$idx], 2);
+                if ($paidOnly && $netAmount <= 0) {
+                    continue;
+                }
+
+                $grossAmount = round(max($netAmount, (float) $rawSubs[$idx]), 2);
+                $discountAmount = round(max(0.0, $grossAmount - $netAmount), 2);
+                $ratio = $weightSum > 0
+                    ? round(($weightBase[$idx] / $weightSum) * 100, 2)
+                    : round(100 / count($items), 2);
+
+                $instructorEarning = round($netAmount * ($percentage / 100), 2);
+                $platformEarning = round($netAmount - $instructorEarning, 2);
+
+                $dt = $lo->ordered_at ? Carbon::parse($lo->ordered_at, $tz) : null;
+
+                $rows[] = [
+                    'order_id' => (int) $lo->id,
+                    'source_site' => $lo->source_site ?: 'novonex.tech',
+                    'is_legacy' => true,
+                    'order_number' => $lo->order_number,
+                    'purchased_at' => $dt ? $dt->format('Y-m-d H:i') : null,
+                    'sort_ts' => $dt ? $dt->timestamp : 0,
+                    'student_name' => $lo->customer_name ?: 'Customer',
+                    'student_phone' => $lo->customer_phone ?: '',
+                    'student_email' => $lo->customer_email ?: '',
+                    'purchase_type' => count($items) > 1
+                        ? 'Old Site Multi-Item (' . count($items) . ' items)'
+                        : 'Old Site WooCommerce',
+                    'order_total_paid' => $orderTotal,
+                    'ratio_percent' => $ratio,
+                    'gross_amount' => $grossAmount,
+                    'discount_amount' => $discountAmount,
+                    'net_amount' => $netAmount,
+                    'instructor_earning' => $instructorEarning,
+                    'platform_earning' => $platformEarning,
+                    'payment_method' => (string) ($lo->payment_method ?: 'free'),
+                    'transaction_ref' => (string) ($lo->transaction_id ?: ''),
+                    'discount_details' => $lo->coupon_codes ? "Coupon: {$lo->coupon_codes}" : '',
+                ];
+            }
+        }
+
+        return $rows;
     }
 
     protected function formatOrderDiscountDetails(Order $order): string

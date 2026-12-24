@@ -329,7 +329,15 @@ export const AdminAnalyticsPage: React.FC = () => {
                                                 : Math.max(0, Number(cs.gross_sales || 0) - Number(cs.net_revenue || 0));
                                             return (
                                                 <tr key={cs.id} className="hover:bg-slate-50/60">
-                                                    <td className="py-3.5 px-4 font-bold text-slate-900">{cs.title}</td>
+                                                    <td className="py-3.5 px-4">
+                                                        <div className="font-bold text-slate-900">{cs.title}</div>
+                                                        {Number(cs.legacy_net_revenue || 0) > 0 && (
+                                                            <div className="text-[10px] text-slate-500 mt-0.5">
+                                                                Live: <strong>{formatBDT(cs.live_net_revenue || 0)}</strong> ({cs.live_units_sold || 0}) • Old Site:{' '}
+                                                                <strong className="text-indigo-600">{formatBDT(cs.legacy_net_revenue || 0)}</strong> ({cs.legacy_units_sold || 0})
+                                                            </div>
+                                                        )}
+                                                    </td>
                                                     <td className="py-3.5 px-4">{formatBDT(cs.price)}</td>
                                                     <td className="py-3.5 px-4 font-bold">{cs.units_sold} Units</td>
                                                     <td className="py-3.5 px-4">{formatBDT(cs.gross_sales)}</td>

@@ -121,6 +121,30 @@ class LegacyWooOrder extends Model
     }
 
     /**
+     * Normalize a course or WooCommerce product title into a canonical matching key
+     * so equivalent titles across old WooCommerce sites and live nexcourses.com merge cleanly
+     * (e.g. "Computer Architecture (Nex – 5265)" === "Computer Architecture (Nex - 5265)").
+     */
+    public static function normalizeCourseKey(?string $title): string
+    {
+        $s = html_entity_decode((string) ($title ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $s = mb_strtolower($s, 'UTF-8');
+        // Remove "(archived)" suffix if appended
+        $s = preg_replace('/\s*\(archived\)\s*$/u', '', $s) ?? $s;
+        // Normalize en-dash / em-dash / minus to ASCII hyphen
+        $s = str_replace(["\u{2013}", "\u{2014}", "\u{2212}"], '-', $s);
+        // Normalize ampersand to "and"
+        $s = str_replace('&', ' and ', $s);
+        // Collapse spaces around hyphens (e.g. "nex - 5265" -> "nex-5265")
+        $s = preg_replace('/\s*-\s*/u', '-', $s) ?? $s;
+        // Keep only letters, digits, hyphens, and spaces
+        $s = preg_replace('/[^a-z0-9\-\s]+/u', ' ', $s) ?? $s;
+        $s = preg_replace('/\s+/u', ' ', trim($s)) ?? trim($s);
+
+        return $s;
+    }
+
+    /**
      * Normalize either an exported legacy order record OR a raw WooCommerce REST API v3 order payload
      * into a database-ready array for safe idempotent upsert().
      *

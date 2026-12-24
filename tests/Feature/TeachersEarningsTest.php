@@ -184,6 +184,82 @@ class TeachersEarningsTest extends TestCase
         $this->assertStringContainsString('650.00', $csv);
     }
 
+    public function test_live_course_automatically_merges_matching_old_woocommerce_orders_in_teachers_earnings_and_analytics(): void
+    {
+        $dsaCourse = Course::create([
+            'title' => 'Data Structures and Algorithms 1 (Nex-5265)',
+            'price' => 459,
+            'status' => Course::STATUS_DRAFT,
+            'instructor_id' => $this->teacher->id,
+        ]);
+
+        // 1 live order on nexcourses.com (paid 459)
+        $liveOrder = Order::create([
+            'order_number' => 'ORD-DSA-LIVE',
+            'user_id' => $this->student->id,
+            'course_id' => $dsaCourse->id,
+            'original_price' => 459,
+            'discount_amount' => 0,
+            'final_amount' => 459,
+            'payment_status' => Order::PAYMENT_PAID,
+            'order_status' => Order::ORDER_COMPLETED,
+            'payment_method' => 'shurjopay',
+        ]);
+        OrderItem::create(['order_id' => $liveOrder->id, 'course_id' => $dsaCourse->id, 'price' => 459]);
+
+        // 1 old WooCommerce order on novonex.tech for the exact same course (paid 427)
+        LegacyWooOrder::ensureTableExists();
+        LegacyWooOrder::create([
+            'source_site' => 'novonex.tech',
+            'wc_order_id' => 28215,
+            'order_number' => 'NVX-28215',
+            'status' => 'completed',
+            'payment_status' => 'paid',
+            'customer_name' => 'Old DSA Student',
+            'customer_phone' => '01788888888',
+            'customer_email' => 'olddsa@example.com',
+            'subtotal' => 427,
+            'discount_total' => 0,
+            'total' => 427,
+            'payment_method' => 'woo_bkash',
+            'items_count' => 1,
+            'items_summary' => 'Data Structures and Algorithms 1 (Nex-5265)',
+            'items' => [['product_id' => 28215, 'name' => 'Data Structures and Algorithms 1 (Nex-5265)', 'quantity' => 1, 'subtotal' => 427, 'total' => 427]],
+            'ordered_at' => '2026-10-15 14:00:00',
+        ]);
+
+        Sanctum::actingAs($this->admin);
+
+        // Combined Teachers Earnings report: 459 + 427 = 886.00; 50% teacher share = 443.00
+        $res = $this->getJson("/api/admin/teachers-earnings/report?type=course&id={$dsaCourse->id}&percentage=50&source=combined");
+        $res->assertStatus(200)
+            ->assertJsonPath('summary.total_orders', 2)
+            ->assertJsonPath('summary.live_orders_count', 1)
+            ->assertJsonPath('summary.live_net_revenue', 459)
+            ->assertJsonPath('summary.legacy_orders_count', 1)
+            ->assertJsonPath('summary.legacy_net_revenue', 427)
+            ->assertJsonPath('summary.total_net_revenue', 886)
+            ->assertJsonPath('summary.instructor_payable', 443)
+            ->assertJsonPath('summary.platform_earning', 443);
+
+        // CSV includes both students & source sites
+        $csv = $this->get("/api/admin/teachers-earnings/export-csv?type=course&id={$dsaCourse->id}&percentage=50&source=combined")->streamedContent();
+        $this->assertStringContainsString('ORD-DSA-LIVE', $csv);
+        $this->assertStringContainsString('NVX-28215', $csv);
+        $this->assertStringContainsString('Old DSA Student', $csv);
+        $this->assertStringContainsString('886.00', $csv);
+        $this->assertStringContainsString('443.00', $csv);
+
+        // Combined Analytics course_sales merges old site orders without double counting in legacy_product_sales
+        $analytics = $this->getJson('/api/admin/analytics?source=combined&period=all_time')->assertStatus(200);
+        $dsaRow = collect($analytics->json('course_sales'))->firstWhere('id', $dsaCourse->id);
+        $this->assertEquals(2, $dsaRow['units_sold']);
+        $this->assertEquals(886.0, (float) $dsaRow['net_revenue']);
+        $this->assertEquals(459.0, (float) $dsaRow['live_net_revenue']);
+        $this->assertEquals(427.0, (float) $dsaRow['legacy_net_revenue']);
+        $this->assertEmpty($analytics->json('legacy_product_sales'));
+    }
+
     public function test_student_cannot_access_teachers_earnings_endpoints(): void
     {
         Sanctum::actingAs($this->student);

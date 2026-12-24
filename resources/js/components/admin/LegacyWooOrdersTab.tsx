@@ -68,6 +68,7 @@ export const LegacyWooOrdersTab: React.FC<LegacyWooOrdersTabProps> = ({ onSummar
 
     const [search, setSearch] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [sourceSiteFilter, setSourceSiteFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [amountType, setAmountType] = useState('');
     const [methodFilter, setMethodFilter] = useState('');
@@ -106,11 +107,12 @@ export const LegacyWooOrdersTab: React.FC<LegacyWooOrdersTabProps> = ({ onSummar
 
     useEffect(() => {
         fetchLegacyOrders();
-    }, [debouncedSearch, statusFilter, amountType, methodFilter, fromDate, toDate, sort, perPage, page]);
+    }, [debouncedSearch, sourceSiteFilter, statusFilter, amountType, methodFilter, fromDate, toDate, sort, perPage, page]);
 
     const buildFilterParams = () => {
         const params = new URLSearchParams();
         if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());
+        if (sourceSiteFilter) params.append('source_site', sourceSiteFilter);
         if (statusFilter) params.append('status', statusFilter);
         if (amountType) params.append('amount_type', amountType);
         if (methodFilter) params.append('payment_method', methodFilter);
@@ -338,7 +340,7 @@ export const LegacyWooOrdersTab: React.FC<LegacyWooOrdersTabProps> = ({ onSummar
                     <div>
                         <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-sm font-black text-slate-900">
-                                Old Website WooCommerce Orders (beta.novonex.tech)
+                                Old Website WooCommerce Orders (novonex.tech &amp; beta.novonex.tech)
                             </h3>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                                 <ShieldCheck className="w-3 h-3" />
@@ -503,6 +505,19 @@ export const LegacyWooOrdersTab: React.FC<LegacyWooOrdersTabProps> = ({ onSummar
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+                        <select
+                            value={sourceSiteFilter}
+                            onChange={(e) => {
+                                setSourceSiteFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                            <option value="">All Old Sites</option>
+                            <option value="novonex.tech">novonex.tech (2026)</option>
+                            <option value="beta.novonex.tech">beta.novonex.tech (2025)</option>
+                        </select>
+
                         <select
                             value={statusFilter}
                             onChange={(e) => {

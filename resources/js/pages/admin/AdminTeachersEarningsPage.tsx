@@ -32,12 +32,19 @@ interface EarningsTarget {
     courses_count?: number;
     included_courses?: string[];
     units_sold: number;
+    live_units_sold?: number;
+    legacy_units_sold?: number;
     net_revenue: number;
+    live_net_revenue?: number;
+    legacy_net_revenue?: number;
+    has_legacy_orders?: boolean;
     source: string;
 }
 
 interface StudentPurchaseRow {
     order_id: number;
+    source_site?: string;
+    is_legacy?: boolean;
     order_number: string;
     purchased_at?: string | null;
     student_name: string;
@@ -68,9 +75,14 @@ interface EarningsReport {
         source: string;
     };
     summary: {
+        source?: 'combined' | 'live' | 'legacy';
         total_orders: number;
         paid_orders_count: number;
         free_orders_count: number;
+        live_orders_count?: number;
+        live_net_revenue?: number;
+        legacy_orders_count?: number;
+        legacy_net_revenue?: number;
         total_gross_sales: number;
         total_discount: number;
         total_net_revenue: number;
@@ -98,6 +110,7 @@ export const AdminTeachersEarningsPage: React.FC = () => {
 
     // Calculator & report filters
     const [percentageInput, setPercentageInput] = useState<string>('30');
+    const [sourceMode, setSourceMode] = useState<'combined' | 'live' | 'legacy'>('combined');
     const [fromDate, setFromDate] = useState<string>('');
     const [toDate, setToDate] = useState<string>('');
     const [paidOnly, setPaidOnly] = useState<boolean>(false);
@@ -144,7 +157,7 @@ export const AdminTeachersEarningsPage: React.FC = () => {
     useEffect(() => {
         if (!selectedTarget) return;
         fetchReport(selectedTarget);
-    }, [selectedTarget?.key, fromDate, toDate, paidOnly]);
+    }, [selectedTarget?.key, sourceMode, fromDate, toDate, paidOnly]);
 
     const fetchReport = async (target: EarningsTarget) => {
         setLoadingReport(true);
@@ -156,6 +169,9 @@ export const AdminTeachersEarningsPage: React.FC = () => {
                 params.append('product_name', String(target.product_name || target.title));
             } else {
                 params.append('id', String(target.id));
+                if (target.type === 'course') {
+                    params.append('source', sourceMode);
+                }
             }
             params.append('percentage', String(parsedPercentage));
             if (fromDate) params.append('from_date', fromDate);
@@ -253,6 +269,9 @@ export const AdminTeachersEarningsPage: React.FC = () => {
                 params.append('product_name', String(selectedTarget.product_name || selectedTarget.title));
             } else {
                 params.append('id', String(selectedTarget.id));
+                if (selectedTarget.type === 'course') {
+                    params.append('source', sourceMode);
+                }
             }
             params.append('percentage', String(parsedPercentage));
             if (fromDate) params.append('from_date', fromDate);
@@ -424,8 +443,13 @@ export const AdminTeachersEarningsPage: React.FC = () => {
                                     >
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5 mb-1">
+                                                <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                                                     {renderTargetBadge(item.type)}
+                                                    {item.type === 'course' && item.has_legacy_orders && (
+                                                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[9px] font-black">
+                                                            + Old Site
+                                                        </span>
+                                                    )}
                                                     <span className="text-[10px] font-bold text-slate-400">
                                                         {item.units_sold} sold
                                                     </span>
@@ -490,6 +514,30 @@ export const AdminTeachersEarningsPage: React.FC = () => {
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* Source Switcher when a course has combined live + old site orders */}
+                                    {selectedTarget.type === 'course' && selectedTarget.has_legacy_orders && (
+                                        <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/80 shrink-0 self-start">
+                                            {[
+                                                { label: 'Combined (Live + Old)', value: 'combined' as const },
+                                                { label: 'Live Only', value: 'live' as const },
+                                                { label: 'Old Site Only', value: 'legacy' as const },
+                                            ].map((opt) => (
+                                                <button
+                                                    key={opt.value}
+                                                    type="button"
+                                                    onClick={() => setSourceMode(opt.value)}
+                                                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                                        sourceMode === opt.value
+                                                            ? 'bg-slate-900 text-white shadow-2xs'
+                                                            : 'text-slate-600 hover:text-slate-900'
+                                                    }`}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Instructor Share Percentage Input */}
@@ -634,9 +682,16 @@ export const AdminTeachersEarningsPage: React.FC = () => {
                                     <div className="text-2xl font-black text-slate-900 mt-1">
                                         {loadingReport ? '...' : formatBDT(computedTotals.totalNet)}
                                     </div>
-                                    <span className="text-[11px] text-slate-500 mt-1 block">
-                                        Gross: {formatBDT(computedTotals.totalGross)}
-                                    </span>
+                                    {Number(report?.summary?.legacy_orders_count || 0) > 0 && Number(report?.summary?.live_orders_count || 0) > 0 ? (
+                                        <div className="text-[10px] text-slate-500 mt-1 space-y-0.5">
+                                            <div>Live: <strong className="text-slate-700">{formatBDT(report?.summary?.live_net_revenue || 0)}</strong> ({report?.summary?.live_orders_count})</div>
+                                            <div>Old Site: <strong className="text-indigo-700">{formatBDT(report?.summary?.legacy_net_revenue || 0)}</strong> ({report?.summary?.legacy_orders_count})</div>
+                                        </div>
+                                    ) : (
+                                        <span className="text-[11px] text-slate-500 mt-1 block">
+                                            Gross: {formatBDT(computedTotals.totalGross)}
+                                        </span>
+                                    )}
                                 </div>
 
                                 {/* Total Students / Orders */}
@@ -711,7 +766,18 @@ export const AdminTeachersEarningsPage: React.FC = () => {
                                                         <tr key={`${row.order_id}-${idx}`} className="hover:bg-slate-50/60">
                                                             <td className="py-3.5 pl-5 pr-2 text-slate-400 font-mono">{idx + 1}</td>
                                                             <td className="py-3.5 px-3">
-                                                                <div className="font-mono font-bold text-slate-900">{row.order_number}</div>
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <span className="font-mono font-bold text-slate-900">{row.order_number}</span>
+                                                                    <span
+                                                                        className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                                                                            row.is_legacy
+                                                                                ? 'bg-indigo-100 text-indigo-800'
+                                                                                : 'bg-sky-100 text-sky-800'
+                                                                        }`}
+                                                                    >
+                                                                        {row.is_legacy ? (row.source_site || 'Old') : 'Live'}
+                                                                    </span>
+                                                                </div>
                                                                 <div className="text-[10px] text-slate-400">{row.purchased_at || '—'}</div>
                                                             </td>
                                                             <td className="py-3.5 px-3">

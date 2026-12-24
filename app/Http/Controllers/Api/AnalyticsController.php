@@ -274,22 +274,34 @@ class AnalyticsController extends Controller
             }
 
             // 5. Live Course Sales Breakdown Table (Proportional Ratio Allocation across multi-course & bundle orders)
+            // When source === 'combined', matching legacy WooCommerce product orders (e.g. Nex-5265) merge directly into their course row!
             $coursesSales = [];
             $liveNexpilotRevenue = 0.0;
+            $courseAgg = [];
+            $courseIdByNormKey = [];
+
             if ($includeLive) {
                 try {
                     $allCourses = Course::select('id', 'title', 'price')->get();
-                    $courseAgg = [];
                     foreach ($allCourses as $c) {
-                        $courseAgg[(int) $c->id] = [
-                            'id' => (int) $c->id,
+                        $cid = (int) $c->id;
+                        $courseAgg[$cid] = [
+                            'id' => $cid,
                             'title' => $c->title,
                             'price' => round((float) $c->price, 2),
                             'units_sold' => 0,
+                            'live_units_sold' => 0,
+                            'legacy_units_sold' => 0,
                             'gross_sales' => 0.0,
                             'discount_total' => 0.0,
                             'net_revenue' => 0.0,
+                            'live_net_revenue' => 0.0,
+                            'legacy_net_revenue' => 0.0,
                         ];
+                        $normKey = LegacyWooOrder::normalizeCourseKey($c->title);
+                        if ($normKey !== '' && ! isset($courseIdByNormKey[$normKey])) {
+                            $courseIdByNormKey[$normKey] = $cid;
+                        }
                     }
 
                     $paidOrders = Order::paid()
@@ -311,28 +323,30 @@ class AnalyticsController extends Controller
                         foreach ($allocation['items'] as $allocItem) {
                             $cid = $allocItem['course_id'];
                             if (! isset($courseAgg[$cid])) {
-                                // Course may be soft-deleted; still preserve its historical revenue so totals reconcile 100%
                                 $trashedCourse = Course::withTrashed()->find($cid);
                                 $courseAgg[$cid] = [
                                     'id' => $cid,
                                     'title' => $trashedCourse ? ($trashedCourse->title . ' (Archived)') : "Course #{$cid}",
                                     'price' => $trashedCourse ? round((float) $trashedCourse->price, 2) : $allocItem['item_price'],
                                     'units_sold' => 0,
+                                    'live_units_sold' => 0,
+                                    'legacy_units_sold' => 0,
                                     'gross_sales' => 0.0,
                                     'discount_total' => 0.0,
                                     'net_revenue' => 0.0,
+                                    'live_net_revenue' => 0.0,
+                                    'legacy_net_revenue' => 0.0,
                                 ];
                             }
 
                             $courseAgg[$cid]['units_sold']++;
+                            $courseAgg[$cid]['live_units_sold']++;
                             $courseAgg[$cid]['gross_sales'] = round($courseAgg[$cid]['gross_sales'] + $allocItem['gross_share'], 2);
                             $courseAgg[$cid]['discount_total'] = round($courseAgg[$cid]['discount_total'] + $allocItem['discount_share'], 2);
                             $courseAgg[$cid]['net_revenue'] = round($courseAgg[$cid]['net_revenue'] + $allocItem['net_share'], 2);
+                            $courseAgg[$cid]['live_net_revenue'] = round($courseAgg[$cid]['live_net_revenue'] + $allocItem['net_share'], 2);
                         }
                     }
-
-                    usort($courseAgg, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: $b['units_sold'] <=> $a['units_sold']);
-                    $coursesSales = array_values($courseAgg);
                 } catch (\Throwable $ce) {
                     \Log::warning('Analytics course sales query notice: ' . $ce->getMessage());
                 }
@@ -363,8 +377,6 @@ class AnalyticsController extends Controller
                             $sumItemTotals = round(array_sum($rawItemTotals), 2);
                             $orderTotal = round(max(0.0, (float) $row->total), 2);
 
-                            // If WooCommerce order total differs from sum of line item totals (e.g. cart-level coupon/adjustment),
-                            // allocate proportionally so sum of product revenues matches legacy_revenue exactly.
                             $allocatedTotals = abs($sumItemTotals - $orderTotal) > 0.01
                                 ? OrderRevenueAllocator::distributeProportional(
                                     $orderTotal,
@@ -378,8 +390,22 @@ class AnalyticsController extends Controller
                                     $pName = 'Unknown Product';
                                 }
                                 $qty = max(1, (int) ($it['quantity'] ?? 1));
-                                $sub = $rawItemSubtotals[$idx];
-                                $tot = $allocatedTotals[$idx];
+                                $sub = round(max($allocatedTotals[$idx], (float) $rawItemSubtotals[$idx]), 2);
+                                $tot = round((float) $allocatedTotals[$idx], 2);
+                                $disc = round(max(0.0, $sub - $tot), 2);
+
+                                // In combined mode, merge into the matching live course row so e.g. DSA-1 (Nex-5265) shows combined total!
+                                $normKey = LegacyWooOrder::normalizeCourseKey($pName);
+                                if ($source === 'combined' && isset($courseIdByNormKey[$normKey])) {
+                                    $cid = $courseIdByNormKey[$normKey];
+                                    $courseAgg[$cid]['units_sold'] += $qty;
+                                    $courseAgg[$cid]['legacy_units_sold'] += $qty;
+                                    $courseAgg[$cid]['gross_sales'] = round($courseAgg[$cid]['gross_sales'] + $sub, 2);
+                                    $courseAgg[$cid]['discount_total'] = round($courseAgg[$cid]['discount_total'] + $disc, 2);
+                                    $courseAgg[$cid]['net_revenue'] = round($courseAgg[$cid]['net_revenue'] + $tot, 2);
+                                    $courseAgg[$cid]['legacy_net_revenue'] = round($courseAgg[$cid]['legacy_net_revenue'] + $tot, 2);
+                                    continue;
+                                }
 
                                 if (! isset($productAgg[$pName])) {
                                     $productAgg[$pName] = [
@@ -408,6 +434,11 @@ class AnalyticsController extends Controller
                 } catch (\Throwable $le) {
                     \Log::warning('Analytics legacy product sales notice: ' . $le->getMessage());
                 }
+            }
+
+            if ($includeLive) {
+                usort($courseAgg, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: $b['units_sold'] <=> $a['units_sold']);
+                $coursesSales = array_values($courseAgg);
             }
 
             // 6. Recent Paid Orders (Live)
