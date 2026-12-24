@@ -23,6 +23,8 @@ class AdminTeacherEarningsController extends Controller
      */
     public function targets(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can access earnings data.');
+
         $search = strtolower(trim((string) $request->input('search', '')));
 
         // 1. Pre-aggregate live course & bundle revenue proportionally using OrderRevenueAllocator
@@ -261,6 +263,8 @@ class AdminTeacherEarningsController extends Controller
      */
     public function report(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can access earnings data.');
+
         $report = $this->buildEarningsReport($request);
         if (isset($report['error'])) {
             return response()->json(['message' => $report['error']], $report['status'] ?? 422);
@@ -274,6 +278,8 @@ class AdminTeacherEarningsController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse|JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can export earnings data.');
+
         $report = $this->buildEarningsReport($request);
         if (isset($report['error'])) {
             return response()->json(['message' => $report['error']], $report['status'] ?? 422);

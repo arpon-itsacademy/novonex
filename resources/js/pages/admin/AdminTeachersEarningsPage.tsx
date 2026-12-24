@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import {
     Wallet,
     Search,
@@ -100,6 +102,8 @@ interface EarningsReport {
 const PRESET_PERCENTAGES = [20, 25, 30, 40, 50, 60, 70];
 
 export const AdminTeachersEarningsPage: React.FC = () => {
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [targets, setTargets] = useState<EarningsTarget[]>([]);
     const [targetCounts, setTargetCounts] = useState({ courses: 0, bundles: 0, legacy_products: 0 });
     const [loadingTargets, setLoadingTargets] = useState(true);
@@ -122,8 +126,9 @@ export const AdminTeachersEarningsPage: React.FC = () => {
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     useEffect(() => {
+        if (!isAdmin) return;
         fetchTargets();
-    }, []);
+    }, [isAdmin]);
 
     const fetchTargets = async () => {
         setLoadingTargets(true);
@@ -155,9 +160,9 @@ export const AdminTeachersEarningsPage: React.FC = () => {
     }, [parsedPercentage]);
 
     useEffect(() => {
-        if (!selectedTarget) return;
+        if (!isAdmin || !selectedTarget) return;
         fetchReport(selectedTarget);
-    }, [selectedTarget?.key, sourceMode, fromDate, toDate, paidOnly]);
+    }, [isAdmin, selectedTarget?.key, sourceMode, fromDate, toDate, paidOnly]);
 
     const fetchReport = async (target: EarningsTarget) => {
         setLoadingReport(true);
@@ -327,6 +332,10 @@ export const AdminTeachersEarningsPage: React.FC = () => {
             </span>
         );
     };
+
+    if (user && !isAdmin) {
+        return <Navigate to="/admin" replace />;
+    }
 
     return (
         <div className="space-y-6 max-w-7xl pb-16">

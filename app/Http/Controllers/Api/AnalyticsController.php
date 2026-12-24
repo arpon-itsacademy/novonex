@@ -17,6 +17,30 @@ class AnalyticsController extends Controller
 {
     public function getStats(Request $request): JsonResponse
     {
+        $authUser = $request->user();
+        if (! $authUser || ! $authUser->isAdmin()) {
+            // Allow non-financial operational counters ONLY when explicitly requested for staff dashboard home
+            if ($authUser && $authUser->canAccessAdminDashboard() && $request->boolean('dashboard_only')) {
+                return response()->json([
+                    'can_view_earnings' => false,
+                    'summary' => [
+                        'total_pending_orders' => Order::pending()->count(),
+                        'total_students' => User::where('role', User::ROLE_STUDENT)->count(),
+                        'total_teachers' => User::where('role', User::ROLE_TEACHER)->count(),
+                        'total_courses' => Course::count(),
+                        'published_courses' => Course::published()->count(),
+                        'draft_courses' => Course::where('status', Course::STATUS_DRAFT)->count(),
+                    ],
+                    'recent_students' => User::where('role', User::ROLE_STUDENT)
+                        ->latest()
+                        ->limit(5)
+                        ->get(['id', 'name', 'phone', 'email', 'created_at']),
+                ]);
+            }
+
+            abort(403, 'Only administrators can access revenue and earnings analytics.');
+        }
+
         try {
             $tz = 'Asia/Dhaka';
             $now = Carbon::now($tz);

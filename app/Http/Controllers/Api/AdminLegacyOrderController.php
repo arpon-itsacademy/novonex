@@ -23,6 +23,8 @@ class AdminLegacyOrderController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can access legacy revenue data.');
+
         LegacyWooOrder::ensureTableExists();
 
         $query = $this->buildFilteredQuery($request);
@@ -59,8 +61,10 @@ class AdminLegacyOrderController extends Controller
     /**
      * Get summary statistics for imported WooCommerce orders.
      */
-    public function summary(): JsonResponse
+    public function summary(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can access legacy revenue data.');
+
         LegacyWooOrder::ensureTableExists();
 
         return response()->json($this->computeSummary());
@@ -73,6 +77,8 @@ class AdminLegacyOrderController extends Controller
      */
     public function import(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can import legacy revenue data.');
+
         LegacyWooOrder::ensureTableExists();
 
         $sourceSite = trim((string) $request->input('source_site', 'beta.novonex.tech'));
@@ -216,6 +222,8 @@ class AdminLegacyOrderController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can export legacy revenue data.');
+
         LegacyWooOrder::ensureTableExists();
 
         $query = $this->buildFilteredQuery($request)

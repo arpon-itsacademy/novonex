@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import {
     Database,
     CreditCard,
@@ -33,6 +34,8 @@ const formatGatewayLabel = (method?: string | null): string => {
 };
 
 export const AdminAnalyticsPage: React.FC = () => {
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [source, setSource] = useState<AnalyticsSource>('combined');
     const [period, setPeriod] = useState('30days');
     const [fromDate, setFromDate] = useState('');
@@ -41,8 +44,13 @@ export const AdminAnalyticsPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        if (!isAdmin) return;
         fetchAnalytics();
-    }, [period, source]);
+    }, [period, source, isAdmin]);
+
+    if (user && !isAdmin) {
+        return <Navigate to="/admin" replace />;
+    }
 
     const fetchAnalytics = async () => {
         setLoading(true);

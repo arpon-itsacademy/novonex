@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { Order } from '../../types';
 import {
     Search,
@@ -43,9 +44,11 @@ interface PaginationMeta {
 }
 
 export const AdminOrdersPage: React.FC = () => {
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [searchParams, setSearchParams] = useSearchParams();
     const [activeTab, setActiveTab] = useState<'live' | 'legacy'>(
-        searchParams.get('tab') === 'legacy' ? 'legacy' : 'live'
+        isAdmin && searchParams.get('tab') === 'legacy' ? 'legacy' : 'live'
     );
     const [legacyOrderCount, setLegacyOrderCount] = useState<number | null>(null);
     const [orders, setOrders] = useState<Order[]>([]);
@@ -94,6 +97,12 @@ export const AdminOrdersPage: React.FC = () => {
     }, [search]);
 
     useEffect(() => {
+        if (!isAdmin) {
+            if (activeTab === 'legacy') {
+                setActiveTab('live');
+            }
+            return;
+        }
         apiClient.get('/admin/legacy-orders/summary')
             .then(({ data }) => {
                 if (typeof data?.total_orders === 'number') {
@@ -101,7 +110,7 @@ export const AdminOrdersPage: React.FC = () => {
                 }
             })
             .catch(() => {});
-    }, []);
+    }, [isAdmin]);
 
     useEffect(() => {
         if (activeTab !== 'live') return;
@@ -389,45 +398,47 @@ export const AdminOrdersPage: React.FC = () => {
                     </p>
                 </div>
 
-                {/* Source Tabs */}
-                <div className="inline-flex items-center p-1 bg-slate-100 rounded-2xl border border-slate-200/80 self-start">
-                    <button
-                        type="button"
-                        onClick={() => switchTab('live')}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'live'
-                                ? 'bg-white text-slate-900 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                    >
-                        <ShoppingCart className="w-3.5 h-3.5 text-sky-600" />
-                        <span>Live Orders</span>
-                        <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-black">
-                            {pagination.total}
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => switchTab('legacy')}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            activeTab === 'legacy'
-                                ? 'bg-white text-slate-900 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                    >
-                        <Database className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>Old Site (WooCommerce)</span>
-                        {legacyOrderCount !== null && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black">
-                                {legacyOrderCount.toLocaleString()}
+                {/* Source Tabs (Legacy WooCommerce Revenue tab strictly Admin-only) */}
+                {isAdmin && (
+                    <div className="inline-flex items-center p-1 bg-slate-100 rounded-2xl border border-slate-200/80 self-start">
+                        <button
+                            type="button"
+                            onClick={() => switchTab('live')}
+                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                activeTab === 'live'
+                                    ? 'bg-white text-slate-900 shadow-xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            <ShoppingCart className="w-3.5 h-3.5 text-sky-600" />
+                            <span>Live Orders</span>
+                            <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-black">
+                                {pagination.total}
                             </span>
-                        )}
-                    </button>
-                </div>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => switchTab('legacy')}
+                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                activeTab === 'legacy'
+                                    ? 'bg-white text-slate-900 shadow-xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            <Database className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Old Site (WooCommerce)</span>
+                            {legacyOrderCount !== null && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black">
+                                    {legacyOrderCount.toLocaleString()}
+                                </span>
+                            )}
+                        </button>
+                    </div>
+                )}
             </div>
 
-            {activeTab === 'legacy' ? (
+            {isAdmin && activeTab === 'legacy' ? (
                 <LegacyWooOrdersTab
                     onSummaryLoaded={(s) => setLegacyOrderCount(s.total_orders)}
                 />

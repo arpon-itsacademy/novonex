@@ -310,8 +310,8 @@ export const DashboardLayout: React.FC = () => {
                         { title: (t.sidebar as any).shurjopayIntegration || 'shurjoPay Integration', path: '/admin/payments/shurjopay', permission: 'payments.shurjopay' },
                     ]
                 },
-                { title: t.sidebar.analytics, path: '/admin/analytics', icon: BarChart3, permission: 'analytics.view' },
-                { title: 'Teachers Earnings', path: '/admin/teachers-earnings', icon: Wallet, permission: 'analytics.view' },
+                { title: t.sidebar.analytics, path: '/admin/analytics', icon: BarChart3, permission: 'analytics.view', adminOnly: true },
+                { title: 'Teachers Earnings', path: '/admin/teachers-earnings', icon: Wallet, permission: 'analytics.view', adminOnly: true },
                 { 
                     title: t.sidebar.sms, 
                     path: '/admin/sms', 
@@ -351,11 +351,14 @@ export const DashboardLayout: React.FC = () => {
                 return adminRawLinks;
             }
 
-            // Custom Role user: filter based on permissions
+            // Custom Role user: filter based on permissions and strictly hide admin-only earnings menus
             return adminRawLinks
                 .map(item => {
+                    if ((item as any).adminOnly) {
+                        return null;
+                    }
                     if (item.children) {
-                        const filteredChildren = item.children.filter(child => userHasPermission((child as any).permission));
+                        const filteredChildren = item.children.filter(child => !(child as any).adminOnly && userHasPermission((child as any).permission));
                         const canAccess = userHasPermission((item as any).permission) || filteredChildren.length > 0;
                         if (!canAccess) return null;
                         return {

@@ -191,14 +191,6 @@ class Role extends Model
                 ],
             ],
             [
-                'module' => 'analytics',
-                'name' => 'Reports & Analytics',
-                'icon' => 'BarChart3',
-                'permissions' => [
-                    ['key' => 'analytics.view', 'label' => 'View Analytics'],
-                ],
-            ],
-            [
                 'module' => 'settings',
                 'name' => 'System Settings',
                 'icon' => 'Settings',
