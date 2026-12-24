@@ -38,6 +38,7 @@ import {
 import { useCart } from '../../context/CartContext';
 import { StudentReviewsMarquee } from '../home/StudentReviewsMarquee';
 import { VideoTestimonialsCoverflow } from '../home/VideoTestimonialsCoverflow';
+import { DiscountCountdownSection } from '../home/DiscountCountdownSection';
 
 interface PageBlockRendererProps {
     block: PageBlock;
@@ -101,6 +102,29 @@ export const PageBlockRenderer: React.FC<PageBlockRendererProps> = ({
                 return <VideoEmbedBlock block={block} isBuilder={isBuilder} />;
             case 'stats_counter':
                 return <StatsCounterBlock block={block} isBuilder={isBuilder} />;
+            case 'discount_countdown':
+                return (
+                    <DiscountCountdownSection
+                        config={{
+                            enabled: true,
+                            layout: 'standalone',
+                            theme: s.theme || 'sky_amber',
+                            badge: s.badge,
+                            title: s.title,
+                            subtitle: s.subtitle,
+                            discountPill: s.discountPill,
+                            regularPrice: s.regularPrice,
+                            offerPrice: s.offerPrice,
+                            couponCode: s.couponCode,
+                            endDate: s.endDate,
+                            ctaText: s.ctaText,
+                            ctaLink: s.ctaLink,
+                            hideWhenExpired: s.hideWhenExpired ?? true,
+                            expiredText: s.expiredText,
+                        }}
+                        isBuilder={isBuilder}
+                    />
+                );
             default:
                 return (
                     <div className="p-6 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl text-center text-sm border border-dashed border-slate-300 dark:border-slate-700">
@@ -125,9 +149,30 @@ export const PageBlockRenderer: React.FC<PageBlockRendererProps> = ({
 /* -------------------------------------------------------------
  * 1. HERO BLOCK
  * ----------------------------------------------------------- */
-const HeroBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ block }) => {
+const HeroBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ block, isBuilder }) => {
     const { t, language } = useLanguage();
     const s = block.settings || {};
+
+    const countdownEnabled = Boolean(s.countdownEnabled);
+    const countdownLayout: 'bottom_banner' | 'right_card' =
+        s.countdownLayout === 'right_card' ? 'right_card' : 'bottom_banner';
+    const countdownConfig = {
+        enabled: countdownEnabled,
+        layout: countdownLayout,
+        theme: s.countdownTheme || 'sky_amber',
+        badge: s.countdownBadge || 'FLASH SALE • LIMITED TIME',
+        title: s.countdownTitle || 'Special Course Discount Offer!',
+        subtitle: s.countdownSubtitle || 'Enroll before the countdown ends to lock in discounted tuition.',
+        discountPill: s.countdownDiscountPill || '50% OFF',
+        regularPrice: s.countdownRegularPrice || '',
+        offerPrice: s.countdownOfferPrice || '',
+        couponCode: s.countdownCouponCode || '',
+        endDate: s.countdownEndDate || '',
+        ctaText: s.countdownCtaText || 'Claim Discount Now',
+        ctaLink: s.countdownCtaLink || '/courses',
+        hideWhenExpired: s.countdownHideWhenExpired ?? true,
+        expiredText: s.countdownExpiredText || 'Offer Ended',
+    };
 
     const badge = getLocalizedText(s.badge, s.badge_en, language) || (language === 'en' ? t.hero.badge : s.badge);
     const titlePart1 = getLocalizedText(s.titlePart1, s.titlePart1_en, language) || t.hero.titlePart1;
@@ -218,63 +263,72 @@ const HeroBlock: React.FC<{ block: PageBlock; isBuilder?: boolean }> = ({ block 
                         </div>
                     </div>
 
-                    {/* Right Visual Card */}
+                    {/* Right Visual Card (or Hero Discount Spotlight Card) */}
                     <div className="lg:col-span-5 relative">
-                        <div className="relative mx-auto max-w-md lg:max-w-none bg-gradient-to-tr from-sky-500 via-sky-600 to-amber-500 p-1 rounded-3xl shadow-2xl shadow-sky-500/20">
-                            <div className="bg-slate-900 rounded-[22px] p-6 text-white space-y-6">
-                                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-3 h-3 rounded-full bg-rose-500" />
-                                        <div className="w-3 h-3 rounded-full bg-amber-500" />
-                                        <div className="w-3 h-3 rounded-full bg-emerald-500" />
-                                    </div>
-                                    <span className="text-xs font-semibold text-slate-400">{cardBadge}</span>
-                                </div>
-
-                                <div className="space-y-4">
-                                    <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
-                                            <BookOpen className="w-6 h-6" />
+                        {countdownEnabled && countdownLayout === 'right_card' ? (
+                            <DiscountCountdownSection config={countdownConfig} isBuilder={isBuilder} />
+                        ) : (
+                            <div className="relative mx-auto max-w-md lg:max-w-none bg-gradient-to-tr from-sky-500 via-sky-600 to-amber-500 p-1 rounded-3xl shadow-2xl shadow-sky-500/20">
+                                <div className="bg-slate-900 rounded-[22px] p-6 text-white space-y-6">
+                                    <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-3 h-3 rounded-full bg-rose-500" />
+                                            <div className="w-3 h-3 rounded-full bg-amber-500" />
+                                            <div className="w-3 h-3 rounded-full bg-emerald-500" />
                                         </div>
-                                        <div>
-                                            <h4 className="text-sm font-bold text-white">{physicsTitle}</h4>
-                                            <p className="text-xs text-slate-400">{physicsSub}</p>
-                                        </div>
+                                        <span className="text-xs font-semibold text-slate-400">{cardBadge}</span>
                                     </div>
 
-                                    <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-                                            <Users className="w-6 h-6" />
+                                    <div className="space-y-4">
+                                        <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
+                                            <div className="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                                                <BookOpen className="w-6 h-6" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-sm font-bold text-white">{physicsTitle}</h4>
+                                                <p className="text-xs text-slate-400">{physicsSub}</p>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <h4 className="text-sm font-bold text-white">{teachersTitle}</h4>
-                                            <p className="text-xs text-slate-400">{teachersSub}</p>
+
+                                        <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
+                                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                                <Users className="w-6 h-6" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-sm font-bold text-white">{teachersTitle}</h4>
+                                                <p className="text-xs text-slate-400">{teachersSub}</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
+                                            <div className="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                                                <Award className="w-6 h-6" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-sm font-bold text-white">{studyMatTitle}</h4>
+                                                <p className="text-xs text-slate-400">{studyMatSub}</p>
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <div className="bg-slate-800/80 p-4 rounded-xl border border-slate-700/60 flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-                                            <Award className="w-6 h-6" />
-                                        </div>
-                                        <div>
-                                            <h4 className="text-sm font-bold text-white">{studyMatTitle}</h4>
-                                            <p className="text-xs text-slate-400">{studyMatSub}</p>
-                                        </div>
+                                    <div className="pt-2 text-center">
+                                        <Link
+                                            to="/register"
+                                            className="block w-full py-3 bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 hover:from-sky-600 hover:to-sky-800 text-white font-bold rounded-xl text-sm shadow-md shadow-sky-500/25 transition-all cursor-pointer"
+                                        >
+                                            {joinTodayBtn}
+                                        </Link>
                                     </div>
-                                </div>
-
-                                <div className="pt-2 text-center">
-                                    <Link
-                                        to="/register"
-                                        className="block w-full py-3 bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 hover:from-sky-600 hover:to-sky-800 text-white font-bold rounded-xl text-sm shadow-md shadow-sky-500/25 transition-all cursor-pointer"
-                                    >
-                                        {joinTodayBtn}
-                                    </Link>
                                 </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
+
+                {/* Optional Full-Width Course Discount Countdown Banner inside Hero */}
+                {countdownEnabled && countdownLayout === 'bottom_banner' && (
+                    <DiscountCountdownSection config={countdownConfig} isBuilder={isBuilder} />
+                )}
             </div>
         </section>
     );

@@ -228,6 +228,15 @@ const WIDGET_CATALOG: WidgetDef[] = [
         iconColor: 'text-rose-400',
     },
     {
+        type: 'discount_countdown',
+        name: 'Discount Countdown',
+        description: 'Live flash-sale timer, price & coupon',
+        category: 'Pro & Marketing',
+        icon: Clock,
+        iconBg: 'bg-amber-500/20',
+        iconColor: 'text-amber-400',
+    },
+    {
         type: 'stats_counter',
         name: 'Stats Counter',
         description: 'Animated numbers & metrics',
@@ -601,6 +610,34 @@ export const AdminPageBuilderPage: React.FC = () => {
                     }
                 };
                 break;
+
+            case 'discount_countdown': {
+                const defaultEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+                const isoLocal = new Date(defaultEnd.getTime() - defaultEnd.getTimezoneOffset() * 60000)
+                    .toISOString()
+                    .slice(0, 16);
+                newBlock = {
+                    id: newBlockId,
+                    type: 'discount_countdown',
+                    title: 'Course Discount Countdown',
+                    settings: {
+                        theme: 'sky_amber',
+                        badge: 'FLASH SALE • LIMITED TIME',
+                        title: 'Semester Final Mega Discount — Save Up to 50%!',
+                        subtitle: 'Enroll before the timer runs out to unlock discounted tuition on our flagship courses.',
+                        discountPill: '50% OFF',
+                        regularPrice: '৳999',
+                        offerPrice: '৳499',
+                        couponCode: 'SAVE50',
+                        endDate: isoLocal,
+                        ctaText: 'Claim Discount Now',
+                        ctaLink: '/courses',
+                        hideWhenExpired: true,
+                        expiredText: 'Offer Ended',
+                    }
+                };
+                break;
+            }
 
             case 'rich_text':
                 newBlock = {
@@ -1494,6 +1531,356 @@ export const AdminPageBuilderPage: React.FC = () => {
                                                                 className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white"
                                                             />
                                                         </div>
+
+                                                        {/* Optional Course Discount Countdown inside Hero */}
+                                                        <div className="pt-3 mt-3 border-t border-slate-800 space-y-3">
+                                                            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                                                                <div className="flex items-center gap-2">
+                                                                    <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                                                                    <div>
+                                                                        <span className="block text-[11px] font-black text-amber-300">Course Discount Countdown</span>
+                                                                        <span className="block text-[10px] text-slate-400">Toggle ON/OFF inside Hero</span>
+                                                                    </div>
+                                                                </div>
+                                                                <label className="relative inline-flex items-center cursor-pointer">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={Boolean(selectedBlock.settings.countdownEnabled)}
+                                                                        onChange={(e) => {
+                                                                            const checked = e.target.checked;
+                                                                            handleUpdateSelectedSettings('countdownEnabled', checked);
+                                                                            if (checked && !selectedBlock.settings.countdownEndDate) {
+                                                                                const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+                                                                                const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                                                                                handleUpdateSelectedSettings('countdownEndDate', iso);
+                                                                            }
+                                                                        }}
+                                                                        className="sr-only peer"
+                                                                    />
+                                                                    <div className="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500" />
+                                                                </label>
+                                                            </div>
+
+                                                            {Boolean(selectedBlock.settings.countdownEnabled) && (
+                                                                <div className="space-y-2.5 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+                                                                    <div className="grid grid-cols-2 gap-2">
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Placement</label>
+                                                                            <select
+                                                                                value={selectedBlock.settings.countdownLayout || 'bottom_banner'}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownLayout', e.target.value)}
+                                                                                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                            >
+                                                                                <option value="bottom_banner">Hero Bottom Banner</option>
+                                                                                <option value="right_card">Hero Right Card</option>
+                                                                            </select>
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Color Theme</label>
+                                                                            <select
+                                                                                value={selectedBlock.settings.countdownTheme || 'sky_amber'}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownTheme', e.target.value)}
+                                                                                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                            >
+                                                                                <option value="sky_amber">Sky & Amber</option>
+                                                                                <option value="indigo_rose">Indigo & Rose</option>
+                                                                                <option value="emerald_teal">Emerald & Teal</option>
+                                                                                <option value="crimson_gold">Crimson & Gold</option>
+                                                                            </select>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div>
+                                                                        <div className="flex items-center justify-between mb-1">
+                                                                            <label className="text-[10px] text-slate-400 font-bold">End Date & Time</label>
+                                                                            <div className="flex items-center gap-1">
+                                                                                {[
+                                                                                    { label: '+24h', hrs: 24 },
+                                                                                    { label: '+3d', hrs: 72 },
+                                                                                    { label: '+7d', hrs: 168 },
+                                                                                ].map((preset) => (
+                                                                                    <button
+                                                                                        key={preset.label}
+                                                                                        type="button"
+                                                                                        onClick={() => {
+                                                                                            const d = new Date(Date.now() + preset.hrs * 3600 * 1000);
+                                                                                            const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                                                                                            handleUpdateSelectedSettings('countdownEndDate', iso);
+                                                                                        }}
+                                                                                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer"
+                                                                                    >
+                                                                                        {preset.label}
+                                                                                    </button>
+                                                                                ))}
+                                                                            </div>
+                                                                        </div>
+                                                                        <input
+                                                                            type="datetime-local"
+                                                                            value={selectedBlock.settings.countdownEndDate || ''}
+                                                                            onChange={(e) => handleUpdateSelectedSettings('countdownEndDate', e.target.value)}
+                                                                            className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid grid-cols-2 gap-2">
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Offer Badge</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownBadge ?? 'FLASH SALE • LIMITED TIME'}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownBadge', e.target.value)}
+                                                                                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Discount Pill</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownDiscountPill ?? '50% OFF'}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownDiscountPill', e.target.value)}
+                                                                                placeholder="e.g. 50% OFF"
+                                                                                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-amber-300 font-bold text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div>
+                                                                        <label className="block text-[10px] text-slate-400 font-bold mb-1">Countdown Title / Course Name</label>
+                                                                        <input
+                                                                            type="text"
+                                                                            value={selectedBlock.settings.countdownTitle ?? 'Special Course Discount Offer!'}
+                                                                            onChange={(e) => handleUpdateSelectedSettings('countdownTitle', e.target.value)}
+                                                                            className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                        />
+                                                                    </div>
+
+                                                                    <div>
+                                                                        <label className="block text-[10px] text-slate-400 font-bold mb-1">Subtitle</label>
+                                                                        <textarea
+                                                                            rows={2}
+                                                                            value={selectedBlock.settings.countdownSubtitle ?? 'Enroll before the countdown ends to lock in discounted tuition.'}
+                                                                            onChange={(e) => handleUpdateSelectedSettings('countdownSubtitle', e.target.value)}
+                                                                            className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="grid grid-cols-3 gap-2">
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Offer Price</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownOfferPrice || ''}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownOfferPrice', e.target.value)}
+                                                                                placeholder="৳499"
+                                                                                className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-amber-300 font-bold text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Regular Price</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownRegularPrice || ''}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownRegularPrice', e.target.value)}
+                                                                                placeholder="৳999"
+                                                                                className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-400 text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">Coupon Code</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownCouponCode || ''}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownCouponCode', e.target.value.toUpperCase())}
+                                                                                placeholder="SAVE50"
+                                                                                className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-sky-300 font-mono text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div className="grid grid-cols-2 gap-2">
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">CTA Button Text</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownCtaText ?? 'Claim Discount Now'}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownCtaText', e.target.value)}
+                                                                                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[10px] text-slate-400 font-bold mb-1">CTA Link</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={selectedBlock.settings.countdownCtaLink ?? '/courses'}
+                                                                                onChange={(e) => handleUpdateSelectedSettings('countdownCtaLink', e.target.value)}
+                                                                                placeholder="/courses"
+                                                                                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-[11px]"
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={selectedBlock.settings.countdownHideWhenExpired ?? true}
+                                                                            onChange={(e) => handleUpdateSelectedSettings('countdownHideWhenExpired', e.target.checked)}
+                                                                            className="rounded border-slate-700 bg-slate-950 text-amber-500 focus:ring-amber-500"
+                                                                        />
+                                                                        <span className="text-[11px] text-slate-300 font-medium">Auto-hide when countdown ends</span>
+                                                                    </label>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* --- DISCOUNT COUNTDOWN STANDALONE WIDGET --- */}
+                                                {selectedBlock.type === 'discount_countdown' && (
+                                                    <div className="space-y-3 text-xs">
+                                                        <div>
+                                                            <label className="block text-slate-400 font-bold mb-1">Color Theme</label>
+                                                            <select
+                                                                value={selectedBlock.settings.theme || 'sky_amber'}
+                                                                onChange={(e) => handleUpdateSelectedSettings('theme', e.target.value)}
+                                                                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                            >
+                                                                <option value="sky_amber">Sky & Amber (NovoNex)</option>
+                                                                <option value="indigo_rose">Indigo & Rose (Flash Sale)</option>
+                                                                <option value="emerald_teal">Emerald & Teal</option>
+                                                                <option value="crimson_gold">Crimson & Gold</option>
+                                                            </select>
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center justify-between mb-1">
+                                                                <label className="text-slate-400 font-bold">End Date & Time</label>
+                                                                <div className="flex items-center gap-1">
+                                                                    {[
+                                                                        { label: '+24h', hrs: 24 },
+                                                                        { label: '+3d', hrs: 72 },
+                                                                        { label: '+7d', hrs: 168 },
+                                                                    ].map((preset) => (
+                                                                        <button
+                                                                            key={preset.label}
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                const d = new Date(Date.now() + preset.hrs * 3600 * 1000);
+                                                                                const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                                                                                handleUpdateSelectedSettings('endDate', iso);
+                                                                            }}
+                                                                            className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer"
+                                                                        >
+                                                                            {preset.label}
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                            <input
+                                                                type="datetime-local"
+                                                                value={selectedBlock.settings.endDate || ''}
+                                                                onChange={(e) => handleUpdateSelectedSettings('endDate', e.target.value)}
+                                                                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                            />
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">Badge</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.badge || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('badge', e.target.value)}
+                                                                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">Discount Pill</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.discountPill || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('discountPill', e.target.value)}
+                                                                    placeholder="50% OFF"
+                                                                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-amber-300 font-bold"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-slate-400 font-bold mb-1">Offer Title / Course Name</label>
+                                                            <input
+                                                                type="text"
+                                                                value={selectedBlock.settings.title || ''}
+                                                                onChange={(e) => handleUpdateSelectedSettings('title', e.target.value)}
+                                                                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-slate-400 font-bold mb-1">Subtitle</label>
+                                                            <textarea
+                                                                rows={2}
+                                                                value={selectedBlock.settings.subtitle || ''}
+                                                                onChange={(e) => handleUpdateSelectedSettings('subtitle', e.target.value)}
+                                                                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                            />
+                                                        </div>
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">Offer Price</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.offerPrice || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('offerPrice', e.target.value)}
+                                                                    placeholder="৳499"
+                                                                    className="w-full px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-amber-300 font-bold"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">Regular Price</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.regularPrice || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('regularPrice', e.target.value)}
+                                                                    placeholder="৳999"
+                                                                    className="w-full px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-400"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">Coupon Code</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.couponCode || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('couponCode', e.target.value.toUpperCase())}
+                                                                    placeholder="SAVE50"
+                                                                    className="w-full px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sky-300 font-mono"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">CTA Button Text</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.ctaText || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('ctaText', e.target.value)}
+                                                                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label className="block text-slate-400 font-bold mb-1">CTA Link</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={selectedBlock.settings.ctaLink || ''}
+                                                                    onChange={(e) => handleUpdateSelectedSettings('ctaLink', e.target.value)}
+                                                                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={selectedBlock.settings.hideWhenExpired ?? true}
+                                                                onChange={(e) => handleUpdateSelectedSettings('hideWhenExpired', e.target.checked)}
+                                                                className="rounded border-slate-700 bg-slate-950 text-amber-500 focus:ring-amber-500"
+                                                            />
+                                                            <span className="text-slate-300 font-medium">Auto-hide when countdown ends</span>
+                                                        </label>
                                                     </div>
                                                 )}
 

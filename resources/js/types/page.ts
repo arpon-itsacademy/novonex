@@ -18,7 +18,8 @@ export type BlockType =
     | 'rich_text' 
     | 'video_embed' 
     | 'video_testimonials'
-    | 'stats_counter';
+    | 'stats_counter'
+    | 'discount_countdown';
 
 export interface CourseTabItem {
     id: string;
