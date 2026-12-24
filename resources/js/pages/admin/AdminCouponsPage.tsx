@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiClient, formatBDT } from '../../api/client';
 import {
@@ -22,12 +22,16 @@ import {
     Tag,
     ChevronDown,
     ChevronUp,
+    ChevronLeft,
+    ChevronRight,
     Sliders,
     User as UserIcon,
     Phone,
     TrendingUp,
     FolderKanban,
-    RotateCcw
+    RotateCcw,
+    Power,
+    PowerOff
 } from 'lucide-react';
 
 interface CourseOption {
@@ -113,7 +117,16 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
     });
     const [page, setPage] = useState(1);
     const [lastPage, setLastPage] = useState(1);
+    const [totalItems, setTotalItems] = useState(0);
+    const [perPage, setPerPage] = useState(15);
     const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+    // WordPress-style Bulk Selection & Actions state
+    const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [bulkAction, setBulkAction] = useState<string>('');
+    const [bulkProcessing, setBulkProcessing] = useState<boolean>(false);
+    const [bulkFeedback, setBulkFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const selectAllRef = useRef<HTMLInputElement>(null);
 
     // Modal state
     const [modalOpen, setModalOpen] = useState(false);
@@ -196,9 +209,71 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
     }, [allCategories, formData.category_ids, editingCoupon]);
 
     useEffect(() => {
+        setSelectedIds([]);
+        setBulkAction('');
         fetchCoupons();
         fetchCoursesAndCategories();
-    }, [page, discountTypeFilter, scopeFilter, statusFilter]);
+    }, [page, perPage, discountTypeFilter, scopeFilter, statusFilter]);
+
+    const visibleIds = useMemo(() => coupons.map(c => c.id), [coupons]);
+    const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.includes(id));
+    const someVisibleSelected = visibleIds.some(id => selectedIds.includes(id)) && !allVisibleSelected;
+
+    useEffect(() => {
+        if (selectAllRef.current) {
+            selectAllRef.current.indeterminate = someVisibleSelected;
+        }
+    }, [someVisibleSelected]);
+
+    const toggleSelectAll = () => {
+        if (allVisibleSelected) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(visibleIds);
+        }
+    };
+
+    const toggleSelectOne = (id: number) => {
+        setSelectedIds(prev => (prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]));
+    };
+
+    const runBulkAction = async (actionToRun: string) => {
+        if (!actionToRun) return;
+
+        if (actionToRun !== 'empty_trash' && selectedIds.length === 0) {
+            setBulkFeedback({ type: 'error', message: 'Please select at least one coupon first.' });
+            return;
+        }
+
+        const count = selectedIds.length;
+        if (actionToRun === 'trash') {
+            if (!window.confirm(`Move ${count} selected coupon(s) to Trash? You can restore them later from Trash.`)) return;
+        } else if (actionToRun === 'force_delete') {
+            if (!window.confirm(`⚠️ Warning: Permanently delete ${count} selected coupon(s)? This cannot be undone!`)) return;
+        } else if (actionToRun === 'empty_trash') {
+            if (!window.confirm('⚠️ Warning: Permanently delete ALL coupons in Trash? This cannot be undone!')) return;
+        }
+
+        setBulkProcessing(true);
+        setBulkFeedback(null);
+        try {
+            const { data } = await apiClient.post('/admin/coupons/bulk-action', {
+                action: actionToRun,
+                coupon_ids: actionToRun === 'empty_trash' ? [] : selectedIds,
+            });
+            setBulkFeedback({ type: 'success', message: data.message || 'Bulk action completed.' });
+            setSelectedIds([]);
+            setBulkAction('');
+            await fetchCoupons();
+        } catch (err: any) {
+            setBulkFeedback({
+                type: 'error',
+                message: err.response?.data?.message || 'Failed to apply bulk action.',
+            });
+        } finally {
+            setBulkProcessing(false);
+        }
+    };
 
     useEffect(() => {
         if (autoOpenCreate || location.pathname.endsWith('/create') || location.search.includes('action=create')) {
@@ -209,7 +284,7 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
     const fetchCoupons = async () => {
         try {
             setLoading(true);
-            const params: any = { page };
+            const params: any = { page, per_page: perPage };
             if (searchTerm.trim()) params.search = searchTerm.trim();
             if (discountTypeFilter) params.discount_type = discountTypeFilter;
             if (scopeFilter) params.scope_type = scopeFilter;
@@ -218,6 +293,7 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
             const res = await apiClient.get('/admin/coupons', { params });
             setCoupons(res.data.coupons.data || []);
             setLastPage(res.data.coupons.last_page || 1);
+            setTotalItems(res.data.coupons.total ?? (res.data.coupons.data?.length || 0));
             if (res.data.stats) {
                 setStats(res.data.stats);
             }
@@ -677,7 +753,176 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                     >
                         Filter
                     </button>
+
+                    <select
+                        value={perPage}
+                        onChange={(e) => {
+                            setPerPage(Number(e.target.value));
+                            setPage(1);
+                        }}
+                        className="px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                        title="Coupons per page"
+                    >
+                        <option value={15}>15 / page</option>
+                        <option value={30}>30 / page</option>
+                        <option value={50}>50 / page</option>
+                        <option value={100}>100 / page</option>
+                    </select>
                 </div>
+            </div>
+
+            {/* Bulk Feedback Banner */}
+            {bulkFeedback && (
+                <div
+                    className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 ${
+                        bulkFeedback.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                            : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                    }`}
+                >
+                    <div className="flex items-center gap-2">
+                        {bulkFeedback.type === 'success' ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        )}
+                        <span>{bulkFeedback.message}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setBulkFeedback(null)}
+                        className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
+
+            {/* WordPress-Style Bulk Actions Toolbar */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    <select
+                        value={bulkAction}
+                        onChange={(e) => setBulkAction(e.target.value)}
+                        disabled={bulkProcessing}
+                        className="px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 cursor-pointer min-w-[180px]"
+                        aria-label="Bulk Actions"
+                    >
+                        <option value="">Bulk Actions</option>
+                        {statusFilter === 'trashed' ? (
+                            <>
+                                <option value="restore">Restore Selected</option>
+                                <option value="force_delete">Delete Permanently</option>
+                            </>
+                        ) : (
+                            <>
+                                <option value="activate">Activate Selected</option>
+                                <option value="deactivate">Deactivate Selected</option>
+                                <option value="trash">Move to Trash</option>
+                                <option value="force_delete">Delete Permanently</option>
+                            </>
+                        )}
+                    </select>
+
+                    <button
+                        type="button"
+                        disabled={!bulkAction || selectedIds.length === 0 || bulkProcessing}
+                        onClick={() => runBulkAction(bulkAction)}
+                        className="px-4 py-2 bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                        {bulkProcessing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        <span>Apply</span>
+                    </button>
+
+                    {statusFilter === 'trashed' && (stats.trashed_coupons || coupons.length) > 0 && (
+                        <button
+                            type="button"
+                            disabled={bulkProcessing}
+                            onClick={() => runBulkAction('empty_trash')}
+                            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Empty Trash</span>
+                        </button>
+                    )}
+
+                    {selectedIds.length > 0 && (
+                        <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
+                            <span className="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 text-xs font-black tabular-nums">
+                                {selectedIds.length} selected
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedIds([])}
+                                className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline cursor-pointer"
+                            >
+                                Clear
+                            </button>
+                        </div>
+                    )}
+                </div>
+
+                {/* Quick 1-click Bulk Action Pills when rows are selected */}
+                {selectedIds.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {statusFilter === 'trashed' ? (
+                            <>
+                                <button
+                                    type="button"
+                                    disabled={bulkProcessing}
+                                    onClick={() => runBulkAction('restore')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    <span>Restore ({selectedIds.length})</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={bulkProcessing}
+                                    onClick={() => runBulkAction('force_delete')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Delete Forever ({selectedIds.length})</span>
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button
+                                    type="button"
+                                    disabled={bulkProcessing}
+                                    onClick={() => runBulkAction('activate')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Power className="w-3.5 h-3.5" />
+                                    <span>Activate</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={bulkProcessing}
+                                    onClick={() => runBulkAction('deactivate')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <PowerOff className="w-3.5 h-3.5" />
+                                    <span>Deactivate</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={bulkProcessing}
+                                    onClick={() => runBulkAction('trash')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Move to Trash ({selectedIds.length})</span>
+                                </button>
+                            </>
+                        )}
+                    </div>
+                ) : (
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        {totalItems} item(s) • Select checkboxes to apply bulk actions
+                    </div>
+                )}
             </div>
 
             {/* Trash Mode Notice */}
@@ -720,7 +965,18 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
-                                    <th className="px-6 py-3.5">Code & Title</th>
+                                    <th className="pl-5 pr-2 py-3.5 w-10">
+                                        <input
+                                            ref={selectAllRef}
+                                            type="checkbox"
+                                            checked={allVisibleSelected}
+                                            onChange={toggleSelectAll}
+                                            disabled={coupons.length === 0}
+                                            aria-label="Select all coupons on this page"
+                                            className="w-4 h-4 rounded-sm border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer disabled:opacity-40"
+                                        />
+                                    </th>
+                                    <th className="px-4 py-3.5">Code & Title</th>
                                     <th className="px-6 py-3.5">Discount</th>
                                     <th className="px-6 py-3.5">Applicable Scope</th>
                                     <th className="px-6 py-3.5">Target Student</th>
@@ -733,11 +989,28 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                                 {coupons.map((coupon) => {
                                     const isExpired = coupon.expiry_date && new Date(coupon.expiry_date) < new Date();
+                                    const isSelected = selectedIds.includes(coupon.id);
 
                                     return (
-                                        <tr key={coupon.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
+                                        <tr
+                                            key={coupon.id}
+                                            className={`transition-colors ${
+                                                isSelected
+                                                    ? 'bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                                                    : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
+                                            }`}
+                                        >
+                                            <td className="pl-5 pr-2 py-4">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={() => toggleSelectOne(coupon.id)}
+                                                    aria-label={`Select coupon ${coupon.code}`}
+                                                    className="w-4 h-4 rounded-sm border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                                />
+                                            </td>
                                             {/* Code & Title */}
-                                            <td className="px-6 py-4">
+                                            <td className="px-4 py-4">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-mono font-black text-sm px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-indigo-700 dark:text-indigo-400 border border-slate-200 dark:border-slate-700 rounded-lg select-all">
                                                         {coupon.code}
@@ -959,6 +1232,35 @@ export const AdminCouponsPage: React.FC<AdminCouponsPageProps> = ({ autoOpenCrea
                                 })}
                             </tbody>
                         </table>
+
+                        {/* Pagination Bar */}
+                        {lastPage > 1 && (
+                            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+                                <span>
+                                    Page <strong className="font-bold">{page}</strong> of <strong className="font-bold">{lastPage}</strong> ({totalItems} coupons)
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={page <= 1 || loading}
+                                        onClick={() => setPage(p => Math.max(1, p - 1))}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                    >
+                                        <ChevronLeft className="w-3.5 h-3.5" />
+                                        <span>Prev</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={page >= lastPage || loading}
+                                        onClick={() => setPage(p => Math.min(lastPage, p + 1))}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                    >
+                                        <span>Next</span>
+                                        <ChevronRight className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

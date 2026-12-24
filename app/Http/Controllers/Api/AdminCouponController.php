@@ -79,7 +79,7 @@ class AdminCouponController extends Controller
             $query->onlyTrashed();
         }
 
-        $perPage = (int) $request->get('per_page', 15);
+        $perPage = min(max((int) $request->get('per_page', 15), 5), 100);
         $coupons = $query->latest()->paginate($perPage);
 
         // Calculate top statistics
@@ -373,6 +373,87 @@ class AdminCouponController extends Controller
 
         return response()->json([
             'message' => 'Coupon permanently deleted.',
+        ]);
+    }
+
+    /**
+     * WordPress-style bulk actions on coupons:
+     * activate, deactivate, trash, restore, force_delete, empty_trash
+     */
+    public function bulkAction(Request $request): JsonResponse
+    {
+        Coupon::ensureTableExists();
+
+        $validated = $request->validate([
+            'action' => ['required', 'string', 'in:activate,deactivate,trash,restore,force_delete,empty_trash'],
+            'coupon_ids' => ['required_unless:action,empty_trash', 'array'],
+            'coupon_ids.*' => ['integer'],
+        ]);
+
+        $action = $validated['action'];
+        $ids = array_values(array_unique(array_map('intval', $validated['coupon_ids'] ?? [])));
+
+        if ($action !== 'empty_trash' && count($ids) === 0) {
+            return response()->json([
+                'message' => 'Please select at least one coupon.',
+            ], 422);
+        }
+
+        $affected = 0;
+
+        DB::transaction(function () use ($action, $ids, &$affected) {
+            if ($action === 'activate') {
+                $affected = Coupon::whereIn('id', $ids)->update(['is_active' => true]);
+            } elseif ($action === 'deactivate') {
+                $affected = Coupon::whereIn('id', $ids)->update(['is_active' => false]);
+            } elseif ($action === 'trash') {
+                $coupons = Coupon::whereIn('id', $ids)->get();
+                foreach ($coupons as $coupon) {
+                    $coupon->delete();
+                    $affected++;
+                }
+            } elseif ($action === 'restore') {
+                $coupons = Coupon::onlyTrashed()->whereIn('id', $ids)->get();
+                foreach ($coupons as $coupon) {
+                    $coupon->restore();
+                    $affected++;
+                }
+            } elseif ($action === 'force_delete') {
+                $coupons = Coupon::withTrashed()->whereIn('id', $ids)->get();
+                foreach ($coupons as $coupon) {
+                    $coupon->courses()->detach();
+                    $coupon->categories()->detach();
+                    $coupon->restrictedUsers()->detach();
+                    $coupon->forceDelete();
+                    $affected++;
+                }
+            } elseif ($action === 'empty_trash') {
+                $coupons = Coupon::onlyTrashed()->get();
+                foreach ($coupons as $coupon) {
+                    $coupon->courses()->detach();
+                    $coupon->categories()->detach();
+                    $coupon->restrictedUsers()->detach();
+                    $coupon->forceDelete();
+                    $affected++;
+                }
+            }
+        });
+
+        $messages = [
+            'activate' => "{$affected} coupon(s) activated successfully.",
+            'deactivate' => "{$affected} coupon(s) deactivated successfully.",
+            'trash' => "{$affected} coupon(s) moved to trash.",
+            'restore' => "{$affected} coupon(s) restored from trash.",
+            'force_delete' => "{$affected} coupon(s) permanently deleted.",
+            'empty_trash' => $affected > 0
+                ? "Trash emptied: {$affected} coupon(s) permanently deleted."
+                : 'Trash is already empty.',
+        ];
+
+        return response()->json([
+            'message' => $messages[$action] ?? 'Bulk action completed.',
+            'action' => $action,
+            'affected_count' => $affected,
         ]);
     }
 

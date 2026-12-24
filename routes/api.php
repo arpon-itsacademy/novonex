@@ -539,6 +539,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::middleware('permission:marketing.coupons')->group(function () {
             Route::get('coupons', [AdminCouponController::class, 'index']);
             Route::post('coupons', [AdminCouponController::class, 'store']);
+            Route::post('coupons/bulk-action', [AdminCouponController::class, 'bulkAction']);
             Route::get('coupons/search-users', [AdminCouponController::class, 'searchUsers']);
             Route::get('coupons/courses-and-categories', [AdminCouponController::class, 'getCoursesAndCategories']);
             Route::get('coupons/{id}', [AdminCouponController::class, 'show']);
