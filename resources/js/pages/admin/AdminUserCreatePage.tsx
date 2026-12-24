@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { Role } from '../../types';
 import {
     UserPlus,
@@ -24,6 +25,8 @@ import {
 
 export const AdminUserCreatePage: React.FC = () => {
     const navigate = useNavigate();
+    const { user: currentUser } = useAuth();
+    const isAdmin = currentUser?.role === 'admin';
 
     const [roles, setRoles] = useState<Role[]>([]);
     const [loadingRoles, setLoadingRoles] = useState(false);
@@ -82,6 +85,11 @@ export const AdminUserCreatePage: React.FC = () => {
 
         if (!name.trim() || !phone.trim() || !email.trim() || !password) {
             setErrorMessage('Please fill in name, phone, email, and password correctly.');
+            return;
+        }
+
+        if (roleType === 'admin' && !isAdmin) {
+            setErrorMessage('Only administrators can create an Admin account.');
             return;
         }
 
@@ -148,7 +156,9 @@ export const AdminUserCreatePage: React.FC = () => {
                                 Create New User
                             </h1>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                                Add a new student, teacher, administrator, or custom staff account to the system.
+                                {isAdmin
+                                    ? 'Add a new student, teacher, administrator, or custom staff account to the system.'
+                                    : 'Add a new student, teacher, or custom staff account to the system.'}
                             </p>
                         </div>
                     </div>
@@ -270,7 +280,7 @@ export const AdminUserCreatePage: React.FC = () => {
                         <span>Role & Permissions</span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-3`}>
                         {/* Student */}
                         <label
                             className={`p-4 rounded-2xl border-2 cursor-pointer transition select-none flex flex-col justify-between space-y-2 ${roleType === 'student'
@@ -346,30 +356,32 @@ export const AdminUserCreatePage: React.FC = () => {
                             </div>
                         </label>
 
-                        {/* Super Admin */}
-                        <label
-                            className={`p-4 rounded-2xl border-2 cursor-pointer transition select-none flex flex-col justify-between space-y-2 ${roleType === 'admin'
-                                ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/30 text-amber-950 dark:text-amber-100 ring-2 ring-amber-500/20'
-                                : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-800/40'
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 flex items-center justify-center font-bold">
-                                    <Shield className="w-4 h-4" />
+                        {/* Super Admin (Visible only to Admin) */}
+                        {isAdmin && (
+                            <label
+                                className={`p-4 rounded-2xl border-2 cursor-pointer transition select-none flex flex-col justify-between space-y-2 ${roleType === 'admin'
+                                    ? 'border-amber-500 bg-amber-50/60 dark:bg-amber-950/30 text-amber-950 dark:text-amber-100 ring-2 ring-amber-500/20'
+                                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-800/40'
+                                    }`}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 flex items-center justify-center font-bold">
+                                        <Shield className="w-4 h-4" />
+                                    </div>
+                                    <input
+                                        type="radio"
+                                        name="roleType"
+                                        checked={roleType === 'admin'}
+                                        onChange={() => setRoleType('admin')}
+                                        className="text-amber-600 focus:ring-amber-500"
+                                    />
                                 </div>
-                                <input
-                                    type="radio"
-                                    name="roleType"
-                                    checked={roleType === 'admin'}
-                                    onChange={() => setRoleType('admin')}
-                                    className="text-amber-600 focus:ring-amber-500"
-                                />
-                            </div>
-                            <div>
-                                <span className="font-extrabold text-sm block">Super Admin</span>
-                                <span className="text-[11px] text-slate-500">Full system access and control</span>
-                            </div>
-                        </label>
+                                <div>
+                                    <span className="font-extrabold text-sm block">Super Admin</span>
+                                    <span className="text-[11px] text-slate-500">Full system access and control</span>
+                                </div>
+                            </label>
+                        )}
                     </div>
 
                     {/* Custom Role Dropdown Picker (Visible when Custom Role is selected) */}

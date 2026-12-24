@@ -69,8 +69,9 @@ export const AdminUsersPage: React.FC = () => {
     const [customRoles, setCustomRoles] = useState<Role[]>([]);
     const [updatingRole, setUpdatingRole] = useState(false);
 
-    // Current logged in admin
+    // Current logged in admin / staff
     const { user: currentUser } = useAuth();
+    const isAdmin = currentUser?.role === 'admin';
 
     // Create User Modal state
     const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -776,45 +777,55 @@ export const AdminUsersPage: React.FC = () => {
                                             </td>
 
                                             <td className="py-4 px-6 text-right">
-                                                <div className="inline-flex items-center gap-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleOpenEditUser(u)}
-                                                        className="px-2.5 py-1.5 bg-[#25a2ee]/10 hover:bg-[#25a2ee]/20 text-[#25a2ee] font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1"
-                                                        title="Edit User Info & Profile Picture"
+                                                {!isAdmin && u.role === 'admin' ? (
+                                                    <span
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60"
+                                                        title="Only administrators can modify Admin accounts"
                                                     >
-                                                        <Edit className="w-3.5 h-3.5" />
-                                                        <span>Edit</span>
-                                                    </button>
-                                                    <button
-                                                        onClick={() => openRoleModal(u)}
-                                                        className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-lg text-xs transition-colors cursor-pointer"
-                                                    >
-                                                        Role
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleToggleStatus(u)}
-                                                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${u.status === 'active'
-                                                            ? 'hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400'
-                                                            : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
-                                                            }`}
-                                                        title={u.status === 'active' ? 'Deactivate Account' : 'Activate Account'}
-                                                    >
-                                                        {u.status === 'active' ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDeleteUser(u)}
-                                                        disabled={deletingUserId === u.id || (currentUser?.id === u.id)}
-                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                                        title={currentUser?.id === u.id ? 'Cannot delete your own account' : 'Delete user account'}
-                                                    >
-                                                        {deletingUserId === u.id ? (
-                                                            <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
-                                                        ) : (
-                                                            <Trash2 className="w-4 h-4" />
-                                                        )}
-                                                    </button>
-                                                </div>
+                                                        <Lock className="w-3 h-3" />
+                                                        <span>Protected</span>
+                                                    </span>
+                                                ) : (
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenEditUser(u)}
+                                                            className="px-2.5 py-1.5 bg-[#25a2ee]/10 hover:bg-[#25a2ee]/20 text-[#25a2ee] font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1"
+                                                            title="Edit User Info & Profile Picture"
+                                                        >
+                                                            <Edit className="w-3.5 h-3.5" />
+                                                            <span>Edit</span>
+                                                        </button>
+                                                        <button
+                                                            onClick={() => openRoleModal(u)}
+                                                            className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+                                                        >
+                                                            Role
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleToggleStatus(u)}
+                                                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${u.status === 'active'
+                                                                ? 'hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400'
+                                                                : 'hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400'
+                                                                }`}
+                                                            title={u.status === 'active' ? 'Deactivate Account' : 'Activate Account'}
+                                                        >
+                                                            {u.status === 'active' ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleDeleteUser(u)}
+                                                            disabled={deletingUserId === u.id || (currentUser?.id === u.id)}
+                                                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                                            title={currentUser?.id === u.id ? 'Cannot delete your own account' : 'Delete user account'}
+                                                        >
+                                                            {deletingUserId === u.id ? (
+                                                                <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
+                                                            ) : (
+                                                                <Trash2 className="w-4 h-4" />
+                                                            )}
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </td>
                                         </tr>
                                     );
@@ -894,7 +905,7 @@ export const AdminUsersPage: React.FC = () => {
                                 <optgroup label="System Roles">
                                     <option value="student">Student (Can enroll and learn in courses)</option>
                                     <option value="teacher">Instructor (Can manage assigned courses, exams & questions)</option>
-                                    <option value="admin">Super Admin (Full administrative access)</option>
+                                    {isAdmin && <option value="admin">Super Admin (Full administrative access)</option>}
                                 </optgroup>
                                 {customRoles.length > 0 && (
                                     <optgroup label="Custom Roles (Staff)">
@@ -940,7 +951,7 @@ export const AdminUsersPage: React.FC = () => {
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
                             Select User Role:
                         </label>
-                        <div className="grid grid-cols-3 gap-2.5">
+                        <div className={`grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} gap-2.5`}>
                             <button
                                 type="button"
                                 onClick={() => setCreateForm({ ...createForm, role: 'student' })}
@@ -963,17 +974,19 @@ export const AdminUsersPage: React.FC = () => {
                                 <span className="block font-bold text-xs">Instructor</span>
                                 <span className="text-[10px] text-slate-400 block mt-0.5">Teacher</span>
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => setCreateForm({ ...createForm, role: 'admin' })}
-                                className={`p-3 rounded-xl border-2 text-center transition-all cursor-pointer ${createForm.role === 'admin'
-                                    ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 shadow-xs'
-                                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 text-slate-600 dark:text-slate-400'
-                                    }`}
-                            >
-                                <span className="block font-bold text-xs">Admin</span>
-                                <span className="text-[10px] text-slate-400 block mt-0.5">Manager</span>
-                            </button>
+                            {isAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={() => setCreateForm({ ...createForm, role: 'admin' })}
+                                    className={`p-3 rounded-xl border-2 text-center transition-all cursor-pointer ${createForm.role === 'admin'
+                                        ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 shadow-xs'
+                                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 text-slate-600 dark:text-slate-400'
+                                        }`}
+                                >
+                                    <span className="block font-bold text-xs">Admin</span>
+                                    <span className="text-[10px] text-slate-400 block mt-0.5">Manager</span>
+                                </button>
+                            )}
                         </div>
                         <p className="text-[11px] text-slate-400 mt-1.5">
                             {createForm.role === 'student' && 'Student: Can purchase and view enrolled courses, participate in exams and community.'}
@@ -1227,33 +1240,37 @@ export const AdminUsersPage: React.FC = () => {
                                 </div>
 
                                 <div className="flex items-center gap-2 self-start sm:self-center flex-wrap">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setDetailsModalOpen(false);
-                                            handleOpenEditUser(userDetails);
-                                        }}
-                                        className="px-3 py-1.5 bg-[#25a2ee] hover:bg-[#1a8ed2] text-white rounded-xl text-xs font-bold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                                    >
-                                        <Edit className="w-3.5 h-3.5" />
-                                        <span>Edit Info</span>
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            openRoleModal(userDetails);
-                                        }}
-                                        className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
-                                    >
-                                        Change Role
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            handleToggleStatus(userDetails);
-                                        }}
-                                        className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
-                                    >
-                                        {userDetails.status === 'active' ? 'Deactivate' : 'Activate'}
-                                    </button>
+                                    {(isAdmin || userDetails.role !== 'admin') && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setDetailsModalOpen(false);
+                                                    handleOpenEditUser(userDetails);
+                                                }}
+                                                className="px-3 py-1.5 bg-[#25a2ee] hover:bg-[#1a8ed2] text-white rounded-xl text-xs font-bold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                                            >
+                                                <Edit className="w-3.5 h-3.5" />
+                                                <span>Edit Info</span>
+                                            </button>
+                                            <button
+                                                onClick={() => {
+                                                    openRoleModal(userDetails);
+                                                }}
+                                                className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
+                                            >
+                                                Change Role
+                                            </button>
+                                            <button
+                                                onClick={() => {
+                                                    handleToggleStatus(userDetails);
+                                                }}
+                                                className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs transition-colors cursor-pointer"
+                                            >
+                                                {userDetails.status === 'active' ? 'Deactivate' : 'Activate'}
+                                            </button>
+                                        </>
+                                    )}
                                     {userDetails.role === 'teacher' && (
                                         <a
                                             href={`/teachers/${userDetails.id}`}
@@ -1900,7 +1917,7 @@ export const AdminUsersPage: React.FC = () => {
                                 >
                                     <option value="student">Student</option>
                                     <option value="teacher">Instructor / Teacher</option>
-                                    <option value="admin">Administrator</option>
+                                    {isAdmin && <option value="admin">Administrator</option>}
                                     {customRoles.length > 0 && <option value="custom">Custom Role</option>}
                                 </select>
                             </div>

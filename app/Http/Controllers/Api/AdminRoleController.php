@@ -74,11 +74,16 @@ class AdminRoleController extends Controller
             $counter++;
         }
 
+        $sanitizedPermissions = array_values(array_unique(array_filter(
+            $validated['permissions'],
+            fn (string $perm) => $perm !== '*' && ! str_starts_with($perm, 'analytics.')
+        )));
+
         $role = Role::create([
             'name' => trim($validated['name']),
             'slug' => $slug,
             'description' => $validated['description'] ?? null,
-            'permissions' => array_values(array_unique($validated['permissions'])),
+            'permissions' => $sanitizedPermissions,
             'is_system' => false,
         ]);
 
@@ -125,11 +130,16 @@ class AdminRoleController extends Controller
             'permissions' => $role->permissions,
         ];
 
+        $sanitizedPermissions = array_values(array_unique(array_filter(
+            $validated['permissions'],
+            fn (string $perm) => $perm !== '*' && ! str_starts_with($perm, 'analytics.')
+        )));
+
         $role->update([
             'name' => trim($validated['name']),
             'slug' => ! empty($validated['slug']) ? Str::slug($validated['slug']) : $role->slug,
             'description' => $validated['description'] ?? null,
-            'permissions' => array_values(array_unique($validated['permissions'])),
+            'permissions' => $sanitizedPermissions,
         ]);
 
         AuditLog::log('role_updated', 'Role', $role->id, $oldData, [

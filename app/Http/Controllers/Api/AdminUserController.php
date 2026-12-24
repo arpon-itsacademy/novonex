@@ -78,14 +78,25 @@ class AdminUserController extends Controller
 
     public function changeRole(Request $request, User $user): JsonResponse
     {
+        $actor = $request->user();
+        $actorIsAdmin = (bool) $actor?->isAdmin();
+
+        if (! $actorIsAdmin && $user->isAdmin()) {
+            abort(403, 'Only administrators can modify an Admin account.');
+        }
+
         $validated = $request->validate([
-            'role' => ['required', 'string'],
-            'custom_role_id' => ['nullable'],
+            'role' => ['required', 'string', 'in:student,teacher,admin,custom'],
+            'custom_role_id' => ['nullable', 'integer', 'exists:roles,id'],
         ]);
 
-        $newRole = $validated['role'];
+        $newRole = strtolower(trim($validated['role']));
         $oldRole = $user->role;
         $customRoleId = $request->input('custom_role_id');
+
+        if (! $actorIsAdmin && $newRole === User::ROLE_ADMIN) {
+            abort(403, 'Only administrators can assign the Admin role.');
+        }
 
         // If custom role is selected
         if ($newRole === 'custom' || (! empty($customRoleId) && $newRole !== 'admin' && $newRole !== 'teacher' && $newRole !== 'student')) {
@@ -137,8 +148,12 @@ class AdminUserController extends Controller
         ]);
     }
 
-    public function toggleStatus(User $user): JsonResponse
+    public function toggleStatus(Request $request, User $user): JsonResponse
     {
+        if (! $request->user()?->isAdmin() && $user->isAdmin()) {
+            abort(403, 'Only administrators can change the status of an Admin account.');
+        }
+
         $newStatus = $user->status === User::STATUS_ACTIVE ? User::STATUS_INACTIVE : User::STATUS_ACTIVE;
 
         // Prevent deactivating the last active admin
@@ -178,8 +193,8 @@ class AdminUserController extends Controller
             'phone' => ['required', 'string'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'role' => ['required', 'string'],
-            'custom_role_id' => ['nullable'],
+            'role' => ['required', 'string', 'in:student,teacher,admin,custom'],
+            'custom_role_id' => ['nullable', 'integer', 'exists:roles,id'],
             'status' => ['nullable', 'in:active,inactive'],
         ], [
             'name.required' => 'Full name is required.',
@@ -190,6 +205,11 @@ class AdminUserController extends Controller
             'password.min' => 'Password must be at least 6 characters.',
             'role.required' => 'User role is required.',
         ]);
+
+        $requestedRole = strtolower(trim($validated['role']));
+        if (! $request->user()?->isAdmin() && $requestedRole === User::ROLE_ADMIN) {
+            abort(403, 'Only administrators can create an Admin account.');
+        }
 
         if (! $normalizedPhone || ! User::isValidPhoneNumber($normalizedPhone)) {
             return response()->json([
@@ -210,8 +230,8 @@ class AdminUserController extends Controller
             'phone' => $normalizedPhone,
             'email' => strtolower(trim($validated['email'])),
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
-            'custom_role_id' => $validated['custom_role_id'] ?? null,
+            'role' => $requestedRole,
+            'custom_role_id' => $requestedRole === 'custom' ? ($validated['custom_role_id'] ?? null) : null,
             'status' => $validated['status'] ?? User::STATUS_ACTIVE,
         ]);
 
@@ -246,6 +266,10 @@ class AdminUserController extends Controller
      */
     public function destroy(Request $request, User $user): JsonResponse
     {
+        if (! $request->user()?->isAdmin() && $user->isAdmin()) {
+            abort(403, 'Only administrators can delete an Admin account.');
+        }
+
         // Prevent deleting self
         if ($request->user() && $request->user()->id === $user->id) {
             return response()->json([
@@ -300,6 +324,11 @@ class AdminUserController extends Controller
      */
     public function update(Request $request, User $user): JsonResponse
     {
+        $actorIsAdmin = (bool) $request->user()?->isAdmin();
+        if (! $actorIsAdmin && $user->isAdmin()) {
+            abort(403, 'Only administrators can modify an Admin account.');
+        }
+
         $normalizedPhone = $request->filled('phone')
             ? User::normalizePhone($request->input('phone'))
             : $user->phone;
@@ -309,8 +338,8 @@ class AdminUserController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'phone' => ['required', 'string'],
             'registration_number' => ['nullable', 'string', 'max:50', 'unique:users,registration_number,' . $user->id],
-            'role' => ['nullable', 'string'],
-            'custom_role_id' => ['nullable'],
+            'role' => ['nullable', 'string', 'in:student,teacher,admin,custom'],
+            'custom_role_id' => ['nullable', 'integer', 'exists:roles,id'],
             'status' => ['nullable', 'in:active,inactive'],
             'password' => ['nullable', 'string', 'min:6'],
             'photo_url' => ['nullable', 'string'],
@@ -399,7 +428,10 @@ class AdminUserController extends Controller
         }
 
         if ($request->filled('role')) {
-            $newRole = $request->input('role');
+            $newRole = strtolower(trim((string) $request->input('role')));
+            if (! $actorIsAdmin && $newRole === User::ROLE_ADMIN) {
+                abort(403, 'Only administrators can assign the Admin role.');
+            }
             if ($user->role === User::ROLE_ADMIN && $newRole !== User::ROLE_ADMIN) {
                 $activeAdminCount = User::where('role', User::ROLE_ADMIN)
                     ->where('status', User::STATUS_ACTIVE)
@@ -413,8 +445,8 @@ class AdminUserController extends Controller
                 }
             }
             $updateData['role'] = $newRole;
-            $updateData['custom_role_id'] = ($newRole === 'custom' || !empty($request->input('custom_role_id')))
-                ? $request->input('custom_role_id')
+            $updateData['custom_role_id'] = ($newRole === 'custom')
+                ? ($request->input('custom_role_id') ?: null)
                 : null;
         }
 
@@ -449,6 +481,10 @@ class AdminUserController extends Controller
      */
     public function updateAvatar(Request $request, User $user): JsonResponse
     {
+        if (! $request->user()?->isAdmin() && $user->isAdmin()) {
+            abort(403, 'Only administrators can modify an Admin account.');
+        }
+
         $request->validate([
             'photo' => ['nullable', 'image', 'max:10240'],
             'avatar' => ['nullable', 'image', 'max:10240'],
