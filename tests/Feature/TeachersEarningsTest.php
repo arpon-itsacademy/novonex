@@ -143,12 +143,14 @@ class TeachersEarningsTest extends TestCase
 
         Sanctum::actingAs($this->admin);
 
-        // 1. Searchable targets list
+        // 1. Searchable targets list (most recently created course appears first by default)
         $targetsRes = $this->getJson('/api/admin/teachers-earnings/targets');
         $targetsRes->assertStatus(200)
             ->assertJsonPath('counts.courses', 2)
             ->assertJsonPath('counts.bundles', 1)
-            ->assertJsonPath('counts.legacy_products', 1);
+            ->assertJsonPath('counts.legacy_products', 1)
+            ->assertJsonPath('targets.0.id', $courseB->id)
+            ->assertJsonPath('targets.1.id', $courseA->id);
 
         // 2. Course A report at 40% instructor share
         // Course A total net = 350 (cart) + 300 (bundle 50%) = 650.00

@@ -138,11 +138,12 @@ class AdminTeacherEarningsController extends Controller
             // Non-blocking
         }
 
-        // 3. Live Courses (merged with matching legacy WooCommerce product stats)
+        // 3. Live Courses (most recently created first, merged with matching legacy WooCommerce product stats)
         $courses = Course::withTrashed()
             ->with(['instructors:id,name', 'instructor:id,name'])
-            ->orderBy('title')
-            ->get(['id', 'title', 'slug', 'price', 'sale_price', 'status', 'instructor_id', 'deleted_at']);
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['id', 'title', 'slug', 'price', 'sale_price', 'status', 'instructor_id', 'created_at', 'deleted_at']);
 
         $matchedNormKeys = [];
         $courseTargets = [];
@@ -190,14 +191,16 @@ class AdminTeacherEarningsController extends Controller
                 'legacy_net_revenue' => $legacyStat['net_revenue'],
                 'has_legacy_orders' => $legacyStat['units_sold'] > 0,
                 'source' => $sourceLabel,
+                'created_at' => $c->created_at ? $c->created_at->toIso8601String() : null,
             ];
         }
 
-        // 4. Live Course Bundles
+        // 4. Live Course Bundles (most recently created first)
         $bundleTargets = [];
         if (Schema::hasTable('course_bundles')) {
             $bundles = CourseBundle::with(['courses:id,title'])
-                ->orderBy('title')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
                 ->get();
 
             foreach ($bundles as $b) {
@@ -221,6 +224,7 @@ class AdminTeacherEarningsController extends Controller
                     'legacy_net_revenue' => 0.0,
                     'has_legacy_orders' => false,
                     'source' => 'nexcourses.com',
+                    'created_at' => $b->created_at ? $b->created_at->toIso8601String() : null,
                 ];
             }
         }
@@ -235,10 +239,7 @@ class AdminTeacherEarningsController extends Controller
         }
         usort($legacyTargets, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
 
-        // Sort live courses & bundles by combined net revenue desc then title
-        usort($courseTargets, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
-        usort($bundleTargets, fn ($a, $b) => $b['net_revenue'] <=> $a['net_revenue'] ?: strcmp($a['title'], $b['title']));
-
+        // Keep live courses and bundles in recently-created-first order by default
         $all = array_merge($courseTargets, $bundleTargets, $legacyTargets);
 
         if ($search !== '') {
