@@ -130,8 +130,7 @@ class Role extends Model
                 'name' => 'Orders & Enrollments',
                 'icon' => 'ShoppingCart',
                 'permissions' => [
-                    ['key' => 'orders.view', 'label' => 'View Orders'],
-                    ['key' => 'orders.manage', 'label' => 'Manage Orders'],
+                    ['key' => 'orders.view', 'label' => 'View Orders (Read-Only)'],
                 ],
             ],
             [

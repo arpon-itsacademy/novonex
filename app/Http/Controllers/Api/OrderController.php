@@ -448,6 +448,8 @@ class OrderController extends Controller
 
     public function confirmPayment(Request $request, Order $order): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can approve or confirm orders.');
+
         if ($order->payment_status === Order::PAYMENT_PAID) {
             return response()->json([
                 'message' => 'Payment for this order has already been verified.',
@@ -464,6 +466,8 @@ class OrderController extends Controller
 
     public function rejectPayment(Request $request, Order $order): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can reject or cancel orders.');
+
         $validated = $request->validate([
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
@@ -481,6 +485,8 @@ class OrderController extends Controller
      */
     public function updateStatus(Request $request, Order $order): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can approve, cancel, or update order status.');
+
         $validated = $request->validate([
             'payment_status' => ['required', 'string', 'in:paid,failed,pending,cancelled,refunded'],
             'order_status' => ['nullable', 'string', 'in:pending,processing,completed,cancelled'],
@@ -533,6 +539,8 @@ class OrderController extends Controller
      */
     public function bulkUpdateStatus(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403, 'Only administrators can bulk approve, cancel, or update order status.');
+
         $validated = $request->validate([
             'order_ids' => ['required', 'array', 'min:1', 'max:200'],
             'order_ids.*' => ['integer', 'exists:orders,id'],

@@ -76,7 +76,7 @@ class AdminRoleController extends Controller
 
         $sanitizedPermissions = array_values(array_unique(array_filter(
             $validated['permissions'],
-            fn (string $perm) => $perm !== '*' && ! str_starts_with($perm, 'analytics.')
+            fn (string $perm) => $perm !== '*' && ! str_starts_with($perm, 'analytics.') && $perm !== 'orders.manage'
         )));
 
         $role = Role::create([
@@ -132,7 +132,7 @@ class AdminRoleController extends Controller
 
         $sanitizedPermissions = array_values(array_unique(array_filter(
             $validated['permissions'],
-            fn (string $perm) => $perm !== '*' && ! str_starts_with($perm, 'analytics.')
+            fn (string $perm) => $perm !== '*' && ! str_starts_with($perm, 'analytics.') && $perm !== 'orders.manage'
         )));
 
         $role->update([

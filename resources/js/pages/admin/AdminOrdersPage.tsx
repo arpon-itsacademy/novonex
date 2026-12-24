@@ -281,6 +281,7 @@ export const AdminOrdersPage: React.FC = () => {
     };
 
     const openEditModal = (order: Order) => {
+        if (!isAdmin) return;
         setEditingOrder(order);
         setNewStatus((order.payment_status as any) || 'pending');
         setStatusReason(order.notes || '');
@@ -538,8 +539,8 @@ export const AdminOrdersPage: React.FC = () => {
                 </div>
             )}
 
-            {/* Bulk Actions Bar */}
-            {selectedIds.length > 0 && (
+            {/* Bulk Actions Bar (Admin only) */}
+            {isAdmin && selectedIds.length > 0 && (
                 <div className="bg-slate-900 text-white p-3.5 sm:px-5 rounded-2xl shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                         <span className="px-2.5 py-1 rounded-lg bg-sky-500 text-white text-xs font-black tabular-nums">
@@ -609,17 +610,19 @@ export const AdminOrdersPage: React.FC = () => {
                     <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-100">
                             <tr>
-                                <th className="py-4 pl-6 pr-2 w-10">
-                                    <input
-                                        ref={selectAllRef}
-                                        type="checkbox"
-                                        checked={allVisibleSelected}
-                                        onChange={toggleSelectAll}
-                                        disabled={orders.length === 0}
-                                        aria-label="Select all orders on this page"
-                                        className="w-4 h-4 rounded-sm border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer disabled:opacity-40"
-                                    />
-                                </th>
+                                {isAdmin && (
+                                    <th className="py-4 pl-6 pr-2 w-10">
+                                        <input
+                                            ref={selectAllRef}
+                                            type="checkbox"
+                                            checked={allVisibleSelected}
+                                            onChange={toggleSelectAll}
+                                            disabled={orders.length === 0}
+                                            aria-label="Select all orders on this page"
+                                            className="w-4 h-4 rounded-sm border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer disabled:opacity-40"
+                                        />
+                                    </th>
+                                )}
                                 <th className="py-4 px-4">Order Number</th>
                                 <th className="py-4 px-4">Student</th>
                                 <th className="py-4 px-4">Courses / Items</th>
@@ -632,13 +635,13 @@ export const AdminOrdersPage: React.FC = () => {
                         <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
                             {loading ? (
                                 <tr>
-                                    <td colSpan={8} className="py-12 text-center text-slate-400">
+                                    <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-slate-400">
                                         Loading orders...
                                     </td>
                                 </tr>
                             ) : orders.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="py-12 text-center text-slate-400">
+                                    <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-slate-400">
                                         No orders found.
                                     </td>
                                 </tr>
@@ -646,7 +649,7 @@ export const AdminOrdersPage: React.FC = () => {
                                 orders.map((order) => {
                                     const payment = order.latest_payment;
                                     const hasMultipleItems = Boolean(order.items && order.items.length > 1);
-                                    const isSelected = selectedIds.includes(order.id);
+                                    const isSelected = isAdmin && selectedIds.includes(order.id);
 
                                     return (
                                         <tr
@@ -655,15 +658,17 @@ export const AdminOrdersPage: React.FC = () => {
                                                 isSelected ? 'bg-sky-50/70 hover:bg-sky-50' : 'hover:bg-slate-50/60'
                                             }`}
                                         >
-                                            <td className="py-4 pl-6 pr-2">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isSelected}
-                                                    onChange={() => toggleSelectOrder(order.id)}
-                                                    aria-label={`Select order ${order.order_number}`}
-                                                    className="w-4 h-4 rounded-sm border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                                                />
-                                            </td>
+                                            {isAdmin && (
+                                                <td className="py-4 pl-6 pr-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isSelected}
+                                                        onChange={() => toggleSelectOrder(order.id)}
+                                                        aria-label={`Select order ${order.order_number}`}
+                                                        className="w-4 h-4 rounded-sm border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                                    />
+                                                </td>
+                                            )}
                                             <td className="py-4 px-4 font-mono font-bold text-slate-900">
                                                 {order.order_number}
                                             </td>
@@ -774,14 +779,16 @@ export const AdminOrdersPage: React.FC = () => {
                                                         <span>View</span>
                                                     </button>
 
-                                                    <button
-                                                        onClick={() => openEditModal(order)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-lg text-xs transition-colors cursor-pointer"
-                                                        title="Edit Order Status"
-                                                    >
-                                                        <Edit3 className="w-3.5 h-3.5" />
-                                                        <span>Edit</span>
-                                                    </button>
+                                                    {isAdmin && (
+                                                        <button
+                                                            onClick={() => openEditModal(order)}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+                                                            title="Edit Order Status"
+                                                        >
+                                                            <Edit3 className="w-3.5 h-3.5" />
+                                                            <span>Edit</span>
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -1099,24 +1106,27 @@ export const AdminOrdersPage: React.FC = () => {
                             >
                                 Close
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    const target = viewOrder;
-                                    setViewOrder(null);
-                                    openEditModal(target);
-                                }}
-                                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            >
-                                <Edit3 className="w-3.5 h-3.5" />
-                                <span>Edit Status</span>
-                            </button>
+                            {isAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const target = viewOrder;
+                                        setViewOrder(null);
+                                        openEditModal(target);
+                                    }}
+                                    className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <span>Edit Status</span>
+                                </button>
+                            )}
                         </div>
                     </div>
                 )}
             </Modal>
 
-            {/* Edit Order Status Modal */}
+            {/* Edit Order Status Modal (Admin only) */}
+            {isAdmin && (
             <Modal
                 isOpen={Boolean(editingOrder)}
                 onClose={() => setEditingOrder(null)}
@@ -1361,8 +1371,10 @@ export const AdminOrdersPage: React.FC = () => {
                     </form>
                 )}
             </Modal>
+            )}
 
-            {/* Bulk Order Status Confirmation Modal */}
+            {/* Bulk Order Status Confirmation Modal (Admin only) */}
+            {isAdmin && (
             <Modal
                 isOpen={Boolean(bulkModalStatus)}
                 onClose={() => !bulkProcessing && setBulkModalStatus(null)}
@@ -1432,6 +1444,7 @@ export const AdminOrdersPage: React.FC = () => {
                     </form>
                 )}
             </Modal>
+            )}
                 </>
             )}
         </div>

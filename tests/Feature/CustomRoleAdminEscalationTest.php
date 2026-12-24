@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
+use App\Models\Order;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -182,13 +184,75 @@ class CustomRoleAdminEscalationTest extends TestCase
 
         $res = $this->postJson('/api/admin/roles', [
             'name' => 'Sneaky Role',
-            'permissions' => ['*', 'analytics.view', 'courses.view'],
+            'permissions' => ['*', 'analytics.view', 'orders.manage', 'courses.view'],
         ])->assertStatus(201);
 
         $permissions = $res->json('role.permissions');
         $this->assertContains('courses.view', $permissions);
         $this->assertNotContains('*', $permissions);
         $this->assertNotContains('analytics.view', $permissions);
+        $this->assertNotContains('orders.manage', $permissions);
+    }
+
+    public function test_custom_role_user_cannot_approve_reject_cancel_or_bulk_update_orders(): void
+    {
+        $course = Course::create([
+            'title' => 'Security Test Course',
+            'price' => 500,
+            'status' => Course::STATUS_PUBLISHED,
+        ]);
+
+        $order = Order::create([
+            'order_number' => 'ORD-LOCK-001',
+            'user_id' => $this->student->id,
+            'course_id' => $course->id,
+            'original_price' => 500,
+            'discount_amount' => 0,
+            'final_amount' => 500,
+            'payment_status' => Order::PAYMENT_PENDING,
+            'order_status' => Order::ORDER_PENDING,
+            'payment_method' => 'manual_bkash',
+        ]);
+
+        // Custom role user can view orders read-only
+        Sanctum::actingAs($this->customStaff);
+        $this->getJson('/api/admin/orders')->assertStatus(200);
+
+        // Cannot approve, reject, cancel, change status, or bulk update
+        $this->postJson("/api/admin/orders/{$order->id}/confirm-payment")
+            ->assertStatus(403);
+
+        $this->postJson("/api/admin/orders/{$order->id}/reject-payment", ['reason' => 'Fake'])
+            ->assertStatus(403);
+
+        $this->postJson("/api/admin/orders/{$order->id}/status", ['payment_status' => 'paid'])
+            ->assertStatus(403);
+
+        $this->putJson("/api/admin/orders/{$order->id}/status", ['payment_status' => 'cancelled'])
+            ->assertStatus(403);
+
+        $this->postJson('/api/admin/orders/bulk-status', [
+            'order_ids' => [$order->id],
+            'payment_status' => 'paid',
+        ])->assertStatus(403);
+
+        $this->postJson('/api/admin/orders/bulk-status', [
+            'order_ids' => [$order->id],
+            'payment_status' => 'cancelled',
+        ])->assertStatus(403);
+
+        // Order remains untouched
+        $this->assertEquals(Order::PAYMENT_PENDING, $order->fresh()->payment_status);
+
+        // Real admin CAN approve and cancel normally
+        Sanctum::actingAs($this->admin);
+        $this->postJson("/api/admin/orders/{$order->id}/confirm-payment")
+            ->assertStatus(200);
+        $this->assertEquals(Order::PAYMENT_PAID, $order->fresh()->payment_status);
+
+        $this->postJson("/api/admin/orders/{$order->id}/status", ['payment_status' => 'cancelled'])
+            ->assertStatus(200);
+        $this->assertEquals(Order::PAYMENT_CANCELLED, $order->fresh()->payment_status);
     }
 
     public function test_real_admin_can_still_create_and_promote_admin_users(): void
